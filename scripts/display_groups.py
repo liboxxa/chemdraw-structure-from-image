@@ -36,10 +36,27 @@ def collapse_groups(xml, mol, groups):
         ids = {nodes[i].get('id') for i in selected}
         outer = ET.Element('n', {'id': str(next_id), 'p': nodes[anchor].get('p'), 'NodeType': 'Fragment'})
         next_id += 1
-        text = ET.SubElement(outer, 't', {'p': nodes[anchor].get('p'), 'LabelJustification': 'Right' if label == 'HOOC' else 'Left'})
+        text_attrs = {'p': nodes[anchor].get('p'), 'LabelJustification': 'Right' if label == 'HOOC' else 'Left'}
+        if 'justification' in group:
+            if group['justification'] not in ('Left', 'Right'):
+                raise ValueError('Invalid label justification')
+            text_attrs.update(LabelJustification=group['justification'], Justification=group['justification'], LabelAlignment=group['justification'])
+            outer.set('LabelDisplay', group['justification'])
+        text = ET.SubElement(outer, 't', text_attrs)
         # Formula text is stored in attachment-first order. ChemDraw reverses
         # its display for right-aligned labels (COOH -> visible HOOC).
-        ET.SubElement(text, 's', {'font': '3', 'size': '10', 'face': '96'}).text = 'COOH' if label == 'HOOC' else label
+        if 'display_text' in group:
+            import re
+            variants = {'CH3': ('CH3', 'H3C'), 'OCH3': ('OCH3', 'H3CO'), 'HOOC': ('HOOC',), 'COOH': ('COOH',)}
+            literal = group['display_text']
+            if literal not in variants[label]:
+                raise ValueError('Display text must describe the same condensed group')
+            # Literal text + explicit subscript runs prevents ChemDraw's
+            # formula mode from reversing CH3/H3C based on bond direction.
+            for run in re.findall(r'\d+|\D+', literal):
+                ET.SubElement(text, 's', {'font': '3', 'size': '10', 'face': '32' if run.isdigit() else '0'}).text = run
+        else:
+            ET.SubElement(text, 's', {'font': '3', 'size': '10', 'face': '96'}).text = 'COOH' if label == 'HOOC' else label
         nested = ET.SubElement(outer, 'fragment', {'id': str(next_id)})
         next_id += 1
         for i in sorted(selected):

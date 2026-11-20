@@ -39,3 +39,13 @@ After export, visually confirm the exact label order, subscripts, attachment
 side, bond clipping and stereo against the source. A round-trip check alone
 does not establish matching presentation. Do not automatically condense all
 matching groups; apply only to groups shown condensed in the source.
+
+If ChemDraw automatically reverses a label in a way the source does not,
+specify `display_text` (OCH3/H3CO for methoxy, CH3/H3C for methyl, or the
+matching HOOC/COOH acid label). It uses literal text and explicit subscript
+runs while retaining the same nested chemistry. Optional `justification` is
+Left or Right. These overrides are opt-in; existing formula-mode labels are
+unchanged. Always inspect the rendered result rather than just the XML string.
+Set justification on the fragment node via `LabelDisplay`: text-only
+`LabelAlignment` can be recalculated by ChemDraw for a single attachment.
+See the [ChemDraw CDXML specification](https://chemapps.stolaf.edu/iupac/cdx/sdk/properties/Node_LabelDisplay.htm).

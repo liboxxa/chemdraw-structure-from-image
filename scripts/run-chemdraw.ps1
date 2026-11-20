@@ -98,6 +98,7 @@ try {
     $outCdx = Join-Path $OutDir ($base + '.cdx')
     $outPng = Join-Path $OutDir ($base + '.png')
     $outMol = Join-Path $OutDir ($base + '_roundtrip.mol')
+    $outAudit = Join-Path $OutDir ($base + '_audit.cdxml')
     foreach ($f in @($outCdx, $outPng, $outMol)) {
         if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
     }
@@ -111,6 +112,17 @@ try {
     if (-not (Test-Path -LiteralPath $outCdx)) { throw "ChemDraw did not create $outCdx" }
     if (-not (Test-Path -LiteralPath $outPng)) { throw "ChemDraw did not create ${outPng}: $pngError" }
     if (-not (Test-Path -LiteralPath $outMol)) { throw "ChemDraw did not create verification molfile: ${molError}" }
+    # Warning messages are serialized on CDXML objects even when the COM
+    # collection exposes only a count. Keep the evidence if anything warns.
+    $warningDetails = @()
+    $auditError = $null
+    try {
+        $doc.SaveAs($outAudit)
+        [xml]$auditXml = Get-Content -LiteralPath $outAudit -Raw -Encoding UTF8
+        $warningDetails = @($auditXml.SelectNodes('//*[@Warning]') | ForEach-Object {
+            [ordered]@{ id = $_.GetAttribute('id'); message = $_.GetAttribute('Warning') }
+        })
+    } catch { $auditError = $_.Exception.Message }
 
     $result = [ordered]@{
         ok       = $true
@@ -122,8 +134,11 @@ try {
         atoms    = $doc.Atoms.Count
         bonds    = $doc.Bonds.Count
         warnings = $doc.NumChemicalWarnings
+        warning_details = $warningDetails
+        warning_audit_error = $auditError
+        audit_cdxml = if (Test-Path -LiteralPath $outAudit) { $outAudit } else { $null }
     }
-    Write-Json $result
+    $result | ConvertTo-Json -Depth 6 -Compress
 }
 catch {
     Write-Json ([ordered]@{ ok = $false; error = $_.Exception.Message })

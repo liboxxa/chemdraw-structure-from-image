@@ -12,6 +12,10 @@ labels; RDKit computes ordinary implicit H by valence.
 ```
 
 Optional atom keys: integer `charge`, `isotope`. Bond `order`: 1, 2 or 3.
+Optional `label`: H, C, CH, CH2 or CH3 (must match that atom's valence).
+Represent every explicitly drawn H as a separate H atom and its actual bond.
+Use `draw.ps1 -SourceGraph graph.json` to carry notation into the final drawing;
+MOL alone can omit redundant wedges even when its chemistry is equivalent.
 Single-bond `stereo`: `up` (solid wedge) or `down` (hashed wedge); `begin`
 must be the narrow end at the stereocentre. Omit stereo for plain bonds.
 Do not assign R/S by eye and then guess @/@@. The converter derives tetrahedral

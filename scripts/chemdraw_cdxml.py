@@ -153,11 +153,18 @@ def median_bond_length(mol):
     return lens[len(lens) // 2] if lens else 1.5
 
 
-def build_cdxml(mol, name, title=None, bond_length=ACS["BondLength"], fit=True, labels=None):
+def build_cdxml(mol, name, title=None, bond_length=ACS["BondLength"], fit=True, labels=None, preserve_wedges=False):
     from rdkit import Chem
     conf = mol.GetConformer()
     labels = [l.strip() for l in (labels or []) if l and l.strip()]
     label_i = 0
+    source_wedges = {}
+    if preserve_wedges:
+        for b in mol.GetBonds():
+            if b.HasProp('_MolFileBondStereo'):
+                code = b.GetIntProp('_MolFileBondStereo')
+                if code in (1, 6):
+                    source_wedges[b.GetIdx()] = 'WedgeBegin' if code == 1 else 'WedgedHashBegin'
 
     xs = [conf.GetAtomPosition(i).x for i in range(mol.GetNumAtoms())]
     ys = [conf.GetAtomPosition(i).y for i in range(mol.GetNumAtoms())]
@@ -198,7 +205,8 @@ def build_cdxml(mol, name, title=None, bond_length=ACS["BondLength"], fit=True, 
     screen_conf = mol.GetConformer()
     for i, (x, y) in enumerate(coords):
         screen_conf.SetAtomPosition(i, (x, y, 0.0))
-    Chem.WedgeMolBonds(mol, screen_conf)
+    if not (preserve_wedges and source_wedges):
+        Chem.WedgeMolBonds(mol, screen_conf)
     wedge = {}
     for b in mol.GetBonds():
         d = b.GetBondDir()
@@ -207,6 +215,12 @@ def build_cdxml(mol, name, title=None, bond_length=ACS["BondLength"], fit=True, 
             wedge[b.GetIdx()] = "WedgedHashBegin"
         elif d == Chem.BondDir.BEGINDASH:
             wedge[b.GetIdx()] = "WedgeBegin"
+    if preserve_wedges and source_wedges:
+        wedge = source_wedges
+    if mol.HasProp('_SourceGraph'):
+        # MOL may omit a redundant wedge when the same centre also has a
+        # wedged explicit H. The audited source graph remains authoritative.
+        wedge = {b.GetIdx(): b.GetProp('_SourceDisplay') for b in mol.GetBonds() if b.HasProp('_SourceDisplay')}
 
     parts = [HEADER.format(name=xml_escape(name), pw=int(PAGE_W), ph=int(PAGE_H), **ACS)]
 
@@ -260,7 +274,11 @@ def build_cdxml(mol, name, title=None, bond_length=ACS["BondLength"], fit=True, 
         if atom.GetAtomMapNum():
             attrs.append(f'AtomMap="{atom.GetAtomMapNum()}"')
         atom_ids.append(next_id)
-        parts.append(f'<n id="{next_id}" ' + " ".join(attrs) + "/>\n")
+        if atom.HasProp('_SourceLabel'):
+            text = xml_escape(atom.GetProp('_SourceLabel'))
+            parts.append(f'<n id="{next_id}" ' + ' '.join(attrs) + f'><t p="{x} {y}"><s font="3" size="10" face="96">{text}</s></t></n>\n')
+        else:
+            parts.append(f'<n id="{next_id}" ' + " ".join(attrs) + "/>\n")
         next_id += 1
 
     order_txt = {1.0: "1", 2.0: "2", 3.0: "3"}
@@ -311,6 +329,7 @@ def main():
                     help="use RDKit's CoordGen layout (nicer for fused rings)")
     ap.add_argument("--labels", help="comma separated labels for dummy atoms (e.g. R1,R2)")
     ap.add_argument("--display-groups", help="JSON file of explicit condensed source labels")
+    ap.add_argument("--source-graph", help="audited graph for exact source wedge placement and explicit atom labels")
     ap.add_argument("--preserve-coordinates", action="store_true",
                     help="keep coordinates from --mol instead of computing a new layout")
     args = ap.parse_args()
@@ -322,6 +341,12 @@ def main():
     mol = layout(mol, args.coordgen, preserve=bool(args.mol and args.preserve_coordinates))
     smiles = Chem.MolToSmiles(mol)
     chemistry = Chem.Mol(mol)
+    if args.source_graph:
+        if not args.mol or not args.preserve_coordinates or args.coordgen:
+            raise ValueError('--source-graph requires preserved MOL coordinates')
+        from source_presentation import apply_source_presentation
+        with open(args.source_graph, encoding='utf-8-sig') as fh:
+            apply_source_presentation(mol, json.load(fh))
 
     label_values = args.labels.split(",") if args.labels else None
     dummy_count = sum(1 for a in mol.GetAtoms() if a.GetAtomicNum() == 0)
@@ -329,7 +354,8 @@ def main():
         raise SystemExit(f"ERROR: --labels count must equal dummy atom count ({dummy_count})")
     xml, used_bond = build_cdxml(mol, name=args.out.split("\\")[-1].split("/")[-1],
                                  title=args.title, bond_length=args.bond_length,
-                                 labels=label_values)
+                                 labels=label_values,
+                                 preserve_wedges=bool(args.mol and args.preserve_coordinates and not args.coordgen))
     if args.display_groups:
         from display_groups import collapse_groups
         with open(args.display_groups, encoding='utf-8-sig') as fh:

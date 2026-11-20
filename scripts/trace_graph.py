@@ -55,7 +55,9 @@ def trace(data):
         bond.SetStereo(Chem.BondStereo.STEREOZ if cross_a * cross_b > 0 else Chem.BondStereo.STEREOE)
     # Infer alkene stereo from the traced geometry rather than a guessed name.
     block = Chem.MolToMolBlock(mol)
-    result = Chem.MolFromMolBlock(block)
+    # Visible H atoms are drawing objects, including wedges to H. Removing
+    # them preserves chemical identity but destroys the source presentation.
+    result = Chem.MolFromMolBlock(block, removeHs=False)
     if result is None:
         raise ValueError('Traced graph failed MOL round-trip')
     return result

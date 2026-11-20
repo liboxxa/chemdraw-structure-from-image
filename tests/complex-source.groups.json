@@ -1,0 +1,65 @@
+{
+  "display_groups": [
+    {
+      "anchor": 53,
+      "atoms": [
+        53,
+        54
+      ],
+      "label": "OCH3"
+    },
+    {
+      "anchor": 55,
+      "atoms": [
+        55,
+        56
+      ],
+      "label": "OCH3"
+    },
+    {
+      "anchor": 57,
+      "atoms": [
+        57,
+        58
+      ],
+      "label": "OCH3"
+    },
+    {
+      "anchor": 38,
+      "atoms": [
+        38
+      ],
+      "label": "CH3",
+      "justification": "Left",
+      "display_text": "CH3"
+    },
+    {
+      "anchor": 39,
+      "atoms": [
+        39
+      ],
+      "label": "CH3"
+    },
+    {
+      "anchor": 43,
+      "atoms": [
+        43
+      ],
+      "label": "CH3"
+    },
+    {
+      "anchor": 44,
+      "atoms": [
+        44
+      ],
+      "label": "CH3"
+    },
+    {
+      "anchor": 45,
+      "atoms": [
+        45
+      ],
+      "label": "CH3"
+    }
+  ]
+}

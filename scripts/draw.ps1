@@ -42,6 +42,7 @@ param(
     [Parameter(ParameterSetName = 'Image', Mandatory = $true)][string]$Image,
     [Parameter(ParameterSetName = 'Smiles', Mandatory = $true)][string]$Smiles,
     [Parameter(ParameterSetName = 'Mol', Mandatory = $true)][string]$Mol,
+    [Parameter(ParameterSetName = 'SourceGraph', Mandatory = $true)][string]$SourceGraph,
     [string]$Name,
     [string]$OutDir,
     [string]$Title,
@@ -105,13 +106,21 @@ if ($PSCmdlet.ParameterSetName -eq 'Image') {
 }
 
 $genArgs = @((Join-Path $scripts 'chemdraw_cdxml.py'), '--out', $cdxml)
-if ($PSCmdlet.ParameterSetName -eq 'Mol') { $genArgs += @('--mol', (Resolve-Path -LiteralPath $Mol).Path) }
+if ($PSCmdlet.ParameterSetName -eq 'SourceGraph') {
+    if ($CoordGen) { throw '-SourceGraph cannot be combined with -CoordGen: source layout must be retained.' }
+    $Mol = Join-Path $OutDir ($Name + '_source.mol')
+    if (Test-Path -LiteralPath $Mol) { throw "Output already exists: $Mol" }
+    $traced = Invoke-Json $py @((Join-Path $scripts 'trace_graph.py'), (Resolve-Path -LiteralPath $SourceGraph).Path, '--out', $Mol)
+    if (-not $traced.ok) { $traced | ConvertTo-Json -Compress; exit 1 }
+}
+if ($PSCmdlet.ParameterSetName -in @('Mol', 'SourceGraph')) { $genArgs += @('--mol', (Resolve-Path -LiteralPath $Mol).Path) }
 else { $genArgs += @('--smiles', $Smiles) }
 if ($Title) { $genArgs += @('--title', $Title) }
 if ($Labels) { $genArgs += @('--labels', $Labels) }
 if ($DisplayGroups) { $genArgs += @('--display-groups', (Resolve-Path -LiteralPath $DisplayGroups).Path) }
 if ($BondLength -ne 14.4) { $genArgs += @('--bond-length', $BondLength.ToString([Globalization.CultureInfo]::InvariantCulture)) }
-if ($PSCmdlet.ParameterSetName -eq 'Mol') { $genArgs += '--preserve-coordinates' }
+if ($PSCmdlet.ParameterSetName -in @('Mol', 'SourceGraph')) { $genArgs += '--preserve-coordinates' }
+if ($PSCmdlet.ParameterSetName -eq 'SourceGraph') { $genArgs += @('--source-graph', (Resolve-Path -LiteralPath $SourceGraph).Path) }
 if ($CoordGen) { $genArgs += '--coordgen' }
 
 $drawn = Invoke-Json $py $genArgs
@@ -157,17 +166,28 @@ $result = [ordered]@{
     cdx        = $builtJson.cdx
     png        = $builtJson.png
     warnings   = $builtJson.warnings
+    warning_details = $builtJson.warning_details
+    warning_audit_error = $builtJson.warning_audit_error
+    needs_warning_review = [bool]($builtJson.warnings -gt 0)
+    status = if (-not $builtJson.ok) { 'export_failed' } elseif ($builtJson.warnings -gt 0) { 'needs_warning_review' } else { 'exported_requires_source_review' }
+    source_verified = $null
+    layout_mode = if ($PSCmdlet.ParameterSetName -eq 'SourceGraph') { 'source_coordinates' } elseif ($PSCmdlet.ParameterSetName -eq 'Mol' -and -not $CoordGen) { 'mol_coordinates' } else { 'generated' }
+    audit_cdxml = $builtJson.audit_cdxml
     error      = $builtJson.error
 }
 # The MOL is an internal verification artifact, never a user deliverable.
-if (-not $KeepIntermediates -and $result.ok -and $builtJson.mol -and (Test-Path -LiteralPath $builtJson.mol)) {
+if (-not $KeepIntermediates -and $result.ok -and -not $result.needs_warning_review -and $builtJson.mol -and (Test-Path -LiteralPath $builtJson.mol)) {
     Remove-Item -LiteralPath $builtJson.mol -Force -ErrorAction SilentlyContinue
 }
-if (-not $KeepIntermediates -and $result.ok -and (Test-Path -LiteralPath $cdxml)) {
+if (-not $KeepIntermediates -and $result.ok -and -not $result.needs_warning_review -and (Test-Path -LiteralPath $cdxml)) {
     Remove-Item -LiteralPath $cdxml -Force -ErrorAction SilentlyContinue
 }
 if ($verified -and -not $verified.match) { $result.ok = $false; $result.error = 'Round-trip verification failed; drawing was not accepted.' }
 if (-not $result.ok -and -not $result.error) { $result.error = 'Required round-trip verification is missing or failed; intermediates retained.' }
 if ($result.ok -and $result.verified -eq $false) { $result.ok = $false; if (-not $result.error) { $result.error = 'Round-trip verification failed; drawing was not accepted.' } }
-$result | ConvertTo-Json -Compress
+if (-not $KeepIntermediates -and $result.ok -and -not $result.needs_warning_review -and $builtJson.audit_cdxml) {
+    Remove-Item -LiteralPath $builtJson.audit_cdxml -Force -ErrorAction SilentlyContinue
+    $result.audit_cdxml = $null
+}
+$result | ConvertTo-Json -Depth 8 -Compress
 if (-not $result.ok) { exit 1 }

@@ -12,9 +12,54 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from chemdraw_cdxml import build_cdxml, layout
 from trace_graph import trace
 from display_groups import collapse_groups
+from source_presentation import apply_source_presentation
 
 
 class Regressions(unittest.TestCase):
+    def test_complex_source_keeps_visible_h_wedges_and_layout(self):
+        data = json.loads((ROOT / 'tests/complex-source.graph.json').read_text())
+        mol = trace(data)
+        self.assertEqual(sum(a.GetAtomicNum() == 1 for a in mol.GetAtoms()), 2)
+        self.assertEqual(rdMolDescriptors.CalcMolFormula(mol), 'C44H69NO12')
+        self.assertEqual(len(Chem.FindMolChiralCenters(mol, includeUnassigned=True)), 14)
+        apply_source_presentation(mol, data)
+        original = Chem.Mol(mol)
+        xml, _ = build_cdxml(mol, 'source', preserve_wedges=True)
+        root = ET.fromstring(xml)
+        nodes = root.find('page').findall('n')
+        self.assertEqual(len(nodes), 59)
+        # Coordinate differences retain a uniform positive scale and y-down
+        # orientation; translations are immaterial to visual reproduction.
+        p = [tuple(map(float,n.get('p').split())) for n in nodes]
+        scale = (p[1][0]-p[0][0])/(data['atoms'][1]['x']-data['atoms'][0]['x'])
+        self.assertGreater(scale, 0)
+        for i, atom in enumerate(data['atoms']):
+            self.assertAlmostEqual(p[i][0]-p[0][0], scale*(atom['x']-data['atoms'][0]['x']), delta=.02)
+            self.assertAlmostEqual(p[i][1]-p[0][1], scale*(atom['y']-data['atoms'][0]['y']), delta=.02)
+        actual = {(int(b.get('B'))-2,int(b.get('E'))-2):b.get('Display') for b in root.iter('b') if b.get('Display')}
+        expected = {(b['begin'],b['end']):'WedgeBegin' if b['stereo']=='up' else 'WedgedHashBegin' for b in data['bonds'] if b.get('stereo')}
+        self.assertEqual(actual, expected)
+        self.assertIn('CH2', [s.text for s in root.iter('s')])
+        groups = json.loads((ROOT / 'tests/complex-source.groups.json').read_text())['display_groups']
+        folded = ET.fromstring(collapse_groups(xml, original, groups))
+        self.assertEqual(sum(n.get('Element')=='1' for n in folded.iter('n')), 2)
+        self.assertTrue(any(n.get('LabelDisplay')=='Left' for n in folded.iter('n')))
+
+    def test_source_presentation_rejects_wrong_graph(self):
+        data = json.loads((ROOT / 'tests/complex-source.graph.json').read_text())
+        mol = trace(data)
+        data['atoms'][0]['element'] = 'N'
+        with self.assertRaises(ValueError):
+            apply_source_presentation(mol, data)
+
+    def test_auto_layout_cannot_masquerade_as_source_trace(self):
+        data = json.loads((ROOT / 'tests/complex-source.graph.json').read_text())
+        mol = trace(data)
+        from rdkit.Chem import AllChem
+        AllChem.Compute2DCoords(mol)
+        with self.assertRaises(ValueError):
+            apply_source_presentation(mol, data)
+
     def test_condensed_labels_keep_hidden_chemistry(self):
         mol = layout(Chem.MolFromSmiles('COCC(=O)O'), False)
         original = Chem.Mol(mol)
