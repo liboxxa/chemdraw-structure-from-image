@@ -1,0 +1,121 @@
+---
+name: chemdraw-structure-from-image
+description: Redraws a chemical structure from an image (or from SMILES/molfile) in the locally installed ChemDraw 22 and saves an editable .cdx/.cdxml plus SVG/PNG with ACS Document 1996 page, bond and font settings. Use when the user provides a structure picture, screenshot or journal figure and asks for it in ChemDraw, wants a .cdx file, or needs an ACS 1996 submission-quality structure drawing.
+---
+
+# ChemDraw structure from image
+
+Turns a picture of a molecule into an editable ChemDraw document styled with
+**ACS Document 1996**. The drawing is generated as CDXML (RDKit computes the 2D
+layout), then ChemDraw 22 is driven through COM to apply the installed ACS style
+sheet and export `.cdx`, `.cdxml`, `.svg`, `.png`.
+
+```
+image ──vision or DECIMER──▶ SMILES ──chemdraw_cdxml.py──▶ CDXML
+      ──run-chemdraw.ps1──▶ ChemDraw (ACS 1996) ──▶ .cdx / .cdxml / .svg / .png
+```
+
+## One-time setup
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/setup.ps1            # RDKit venv
+powershell -ExecutionPolicy Bypass -File scripts/setup.ps1 -WithOcr  # + offline OCR
+powershell -ExecutionPolicy Bypass -File scripts/setup.ps1 -Check    # health check
+```
+
+`-Check` prints the ChemDraw path, the `ACS Document 1996.cds` path, the Python
+interpreter and whether RDKit/DECIMER are available.
+
+## Quick start
+
+```powershell
+# structure already known
+powershell -ExecutionPolicy Bypass -File scripts/draw.ps1 -Smiles "CC(=O)Oc1ccccc1C(=O)O" -Name aspirin -OutDir .\out
+
+# from an image (needs a vision model, or setup.ps1 -WithOcr)
+powershell -ExecutionPolicy Bypass -File scripts/draw.ps1 -Image .\figure3a.png -Name 3a -OutDir .\out -Title "3a"
+
+# from a molfile with 2D coordinates
+powershell -ExecutionPolicy Bypass -File scripts/draw.ps1 -Mol .\ligand.mol -Name ligand
+```
+
+Output JSON: `smiles`, `chemdraw_smiles`, `verified`, `formula`, `mw`,
+`net_charge`, `fragments`, `atoms`, `bonds`, `bond_length`, `warnings`, plus the
+paths of `.cdx`, `.cdxml`, `.svg`, `.png`.
+
+## Workflow for an image
+
+1. **Get a SMILES**, in this order of preference:
+   - Read the image yourself (vision / `read_image`) and write the SMILES — best
+     for hand-drawn, low-resolution or unusual figures. Keep stereochemistry
+     (`@`/`@@`), charges, isotopes and explicit hydrogens.
+   - Run `python scripts/recognize.py image.png` (DECIMER, offline once
+     installed) when the running model cannot see images.
+   - Ask the user for the SMILES or compound name if both fail.
+2. **Draw it** with `draw.ps1`. ChemDraw opens the document and is left open so
+   the user can keep editing.
+3. **Verify** the JSON:
+   - `verified` must be `true`. It is a round-trip check: ChemDraw writes the
+     drawing back out as MOL, RDKit re-reads it, and the canonical SMILES must
+     equal the requested one. If `false`, compare `smiles` and `chemdraw_smiles`,
+     fix the SMILES, re-run.
+   - `warnings` should be `0` (small numbers are fine with deliberately
+     unspecified stereochemistry).
+   - `formula`/`mw` must match the image.
+   - `net_charge` must be `0` for a neutral figure — a non-zero value usually
+     means the OCR/model stole a proton (`COOH` → `COO-`).
+   - `fragments` > 1 means salts/counter-ions were picked up; usually not wanted.
+4. **Show** the exported `.png` and the open ChemDraw window to the user for
+   confirmation; iterate if the drawing is wrong.
+5. **Deliver** `.cdx` (editable), `.cdxml`, `.svg` (vector, use for manuscripts)
+   and `.png` (high-resolution preview).
+
+## R-groups and generic labels
+
+Use `*` in the SMILES and name the labels with `-Labels`:
+
+```powershell
+powershell -File scripts/draw.ps1 -Smiles "*c1ccc(cc1)C(=O)O" -Name 3a -Labels "R1"
+```
+
+Each `*` becomes a ChemDraw generic nickname (R, R1, Ar, …); verification then
+checks the labels ChemDraw wrote instead of the SMILES.
+
+## ACS Document 1996 settings applied
+
+| Setting | Value |
+|---|---|
+| Page | US Letter, drawing area 540 × 720 pt, 0.5 in margins |
+| Fixed length | 14.4 pt |
+| Bond spacing | 18.5 % |
+| Chain angle | 120° |
+| Line width | 0.6 pt |
+| Bold width | 2 pt |
+| Margin width | 1.6 pt |
+| Hash spacing | 2.5 pt |
+| Atom label font/size | Arial 10 pt |
+| Caption font/size | Arial 10 pt |
+
+The CDXML already carries these attributes; `run-chemdraw.ps1` additionally
+applies the genuine `ACS Document 1996.cds` from the ChemDraw installation, so
+the result matches `File ▸ Apply Document Settings from ▸ ACS Document 1996`.
+
+## Rules
+
+- Always go through CDXML. Never drive the ChemDraw GUI by clicking tools or
+  sending keystrokes.
+- ChemDraw must be installed and activated for the current user. If COM hangs,
+  start ChemDraw once manually, close it, then retry.
+- One structure per drawing; split grids of compounds into separate runs.
+- If the structure is too large it is scaled to fit and `bond_length` drops below
+  14.4 — tell the user (ACS style expects 14.4 pt).
+
+## Files
+
+- `scripts/draw.ps1` — orchestrator (image/SMILES/mol → all outputs)
+- `scripts/chemdraw_cdxml.py` — SMILES or molfile → ACS-1996 CDXML (RDKit layout)
+- `scripts/run-chemdraw.ps1` — open in ChemDraw, apply ACS sheet, export files
+- `scripts/verify.py` — round-trip chemistry check
+- `scripts/recognize.py` — optional DECIMER image → SMILES
+- `scripts/setup.ps1` — venv creation and `-Check` diagnostics
+- `REFERENCE.md` — CDXML internals, stereo, troubleshooting, limitations
