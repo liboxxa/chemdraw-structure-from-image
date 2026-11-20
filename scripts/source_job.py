@@ -10,6 +10,14 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def skill_fingerprint():
+    root = Path(__file__).resolve().parents[1]
+    files = [root/'SKILL.md'] + sorted((root/'scripts').glob('*.py')) + sorted((root/'scripts').glob('*.ps1'))
+    hashes = {p.relative_to(root).as_posix():sha256(p) for p in files}
+    digest = hashlib.sha256(json.dumps(hashes,sort_keys=True).encode()).hexdigest()
+    return {'skill_fingerprint':digest, 'skill_files':hashes}
+
+
 def validate_source(image, graph):
     data = json.loads(Path(graph).read_text(encoding='utf-8-sig'))
     if data.get('source', {}).get('sha256') != sha256(image):
@@ -17,7 +25,8 @@ def validate_source(image, graph):
     if not data.get('atoms') or not data.get('bonds') or data.get('uncertainties'):
         raise ValueError('Source trace is empty or has unresolved features')
     return {'ok': True, 'image_sha256': sha256(image), 'graph_sha256': sha256(graph),
-            'source_image': str(Path(image).resolve()), 'source_graph': str(Path(graph).resolve())}
+            'source_image': str(Path(image).resolve()), 'source_graph': str(Path(graph).resolve()),
+            **skill_fingerprint()}
 
 
 def main():
@@ -42,6 +51,10 @@ def main():
         raise ValueError('Use a fresh output directory; existing evidence is never overwritten')
     shutil.copy2(args.image, source)
     im = Image.open(source)
+    if 'A' in im.getbands() or 'transparency' in im.info:
+        rgba = im.convert('RGBA')
+        bg = Image.new('RGBA', rgba.size, 'white')
+        im = Image.alpha_composite(bg, rgba).convert('RGB')
     im.resize((im.width * 3, im.height * 3)).save(out / 'source-3x.png')
     data = {'source': {'sha256': sha256(source), 'width': im.width, 'height': im.height,
                        'coordinate_frame': 'original pixels, x right/y down',

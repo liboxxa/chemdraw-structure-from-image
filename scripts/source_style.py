@@ -13,6 +13,13 @@ def apply_source_style(xml, source, scale):
     size = round(pixels * scale, 3)
     root = ET.fromstring(xml)
     root.set('LabelSize', str(size))
+    family = style.get('font_family')
+    if family:
+        if not isinstance(family, str) or len(family) > 100 or any(ord(c) < 32 for c in family):
+            raise ValueError('Invalid source font family')
+        for font in root.findall('./fonttable/font'):
+            if font.get('id') == '3':
+                font.set('name', family)
     for text in root.iter('t'):
         for run in text.findall('s'):
             run.set('size', str(size))
@@ -22,4 +29,4 @@ def apply_source_style(xml, source, scale):
             if not math.isfinite(value) or value <= 0:
                 raise ValueError('Invalid source stroke width')
             root.set(attr, str(round(value * scale, 3)))
-    return '<?xml version="1.0" encoding="UTF-8"?>\n'+ET.tostring(root,encoding='unicode'), {'label_size_pt':size, 'source_scale':scale}
+    return '<?xml version="1.0" encoding="UTF-8"?>\n'+ET.tostring(root,encoding='unicode'), {'label_size_pt':size, 'source_scale':scale, 'font_family':family or 'Arial'}

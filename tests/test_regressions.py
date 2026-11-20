@@ -3,6 +3,7 @@ import json
 import sys
 import unittest
 import tempfile
+import math
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from rdkit import Chem
@@ -19,6 +20,15 @@ from source_style import apply_source_style
 
 
 class Regressions(unittest.TestCase):
+    def test_source_aromatic_kekule_bonds_preserve_drawn_positions(self):
+        data = {'atoms':[{'element':'C','x':30*math.cos(i*math.pi/3),'y':30*math.sin(i*math.pi/3)} for i in range(6)],
+                'bonds':[{'begin':i,'end':(i+1)%6,'order':2 if i%2==0 else 1} for i in range(6)],'uncertainties':[]}
+        mol = trace(data)
+        apply_source_presentation(mol, data)
+        xml,_ = build_cdxml(mol,'aromatic-source',preserve_wedges=True)
+        actual = {(int(b.get('B'))-2,int(b.get('E'))-2):int(b.get('Order','1')) for b in ET.fromstring(xml).iter('b')}
+        self.assertEqual(actual, {(b['begin'],b['end']):b['order'] for b in data['bonds']})
+
     def test_source_font_proportions_are_opt_in(self):
         xml = '<CDXML LabelSize="10"><page><n><t><s size="10">O</s></t></n></page></CDXML>'
         unchanged, info = apply_source_style(xml, {}, .5)
@@ -30,6 +40,12 @@ class Regressions(unittest.TestCase):
         self.assertEqual(float(next(root.iter('s')).get('size')),8)
         with self.assertRaises(ValueError):
             apply_source_style(xml, {'style':{'label_font_size_px':-2}}, .5)
+
+    def test_source_condensed_font_is_explicit(self):
+        xml='<CDXML><fonttable><font id="3" name="Arial"/></fonttable><page/></CDXML>'
+        result, info=apply_source_style(xml,{'style':{'label_font_size_px':20,'font_family':'Arial Narrow'}},.5)
+        self.assertEqual(ET.fromstring(result).find('./fonttable/font').get('name'),'Arial Narrow')
+        self.assertEqual(info['font_family'],'Arial Narrow')
 
     def test_source_job_rejects_wrong_image_and_empty_trace(self):
         with tempfile.TemporaryDirectory() as td:

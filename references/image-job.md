@@ -16,6 +16,14 @@ and refine the measurement if needed. It avoids forcing 10 pt lettering into a
 source whose lettering was much smaller relative to its bonds. Optional
 line_width_px and bold_width_px preserve measured source stroke proportions.
 Do not rotate or move the backbone just to compensate for incorrect label size.
+Check both text height AND width. If the source uses a condensed face, setting
+ordinary Arial from cap height alone can make words too wide. Set optional
+source.style.font_family to an installed matching family (e.g. Arial Narrow)
+and recheck actual export metrics. Do not shrink height just to hide excess width.
+When tracing condensed labels, distinguish the chemical group's attachment-side
+label anchor from the centre of the entire printed word; inspect its bounding
+box and the actual source connection line. Left-side literals normally use Right
+justification. A wrong anchor can shift the word even with the correct font.
 
 ```json
 {"source":{"sha256":"hash produced by prepare"},

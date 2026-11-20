@@ -286,6 +286,8 @@ def build_cdxml(mol, name, title=None, bond_length=ACS["BondLength"], fit=True, 
         begin = atom_ids[b.GetBeginAtomIdx()]
         end = atom_ids[b.GetEndAtomIdx()]
         order = order_txt.get(b.GetBondTypeAsDouble(), "1.5")
+        if b.HasProp('_SourceOrder'):
+            order = b.GetProp('_SourceOrder')
         attrs = [f'B="{begin}"', f'E="{end}"']
         if order != "1":
             attrs.append(f'Order="{order}"')
