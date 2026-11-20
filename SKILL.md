@@ -32,8 +32,11 @@ interpreter and whether RDKit/DECIMER are available.
 # structure already known
 powershell -ExecutionPolicy Bypass -File scripts/draw.ps1 -Smiles "CC(=O)Oc1ccccc1C(=O)O" -Name aspirin -OutDir .\out
 
-# from an image (needs a vision model, or setup.ps1 -WithOcr)
+# from an image on disk (needs a vision model, or setup.ps1 -WithOcr)
 powershell -ExecutionPolicy Bypass -File scripts/draw.ps1 -Image .\figure3a.png -Name 3a -OutDir .\out -Title "3a"
+
+# the user pasted/attached the picture in the chat instead of giving a path
+powershell -ExecutionPolicy Bypass -File scripts/draw.ps1 -Image latest -Name 3a -OutDir .\out -Title "3a"
 
 # from a molfile with 2D coordinates
 powershell -ExecutionPolicy Bypass -File scripts/draw.ps1 -Mol .\ligand.mol -Name ligand
@@ -51,7 +54,14 @@ paths of `.cdx`, `.cdxml`, `.svg`, `.png`.
      (`@`/`@@`), charges, isotopes and explicit hydrogens.
    - Run `python scripts/recognize.py image.png` (DECIMER, offline once
      installed) when the running model cannot see images.
-   - Ask the user for the SMILES or compound name if both fail.
+   - If the user **pasted or attached the picture in the chat** and gave no file
+     path, pass `-Image latest` to `draw.ps1`: `find-attachment.ps1` resolves the
+     newest chat image from the DSH paste/attachment store
+     (`%TEMP%\codex-clipboard-*.png`, `%DSH_HOME%\attachments\...`) and copies it
+     next to the outputs. Widen the search with `-AttachmentMinutes 120` if the
+     picture was sent a while ago.
+   - Ask the user for the SMILES, compound name or a file path if all of the
+     above fail.
 2. **Draw it** with `draw.ps1`. ChemDraw opens the document and is left open so
    the user can keep editing.
 3. **Verify** the JSON:
@@ -116,6 +126,7 @@ the result matches `File ▸ Apply Document Settings from ▸ ACS Document 1996`
 - `scripts/chemdraw_cdxml.py` — SMILES or molfile → ACS-1996 CDXML (RDKit layout)
 - `scripts/run-chemdraw.ps1` — open in ChemDraw, apply ACS sheet, export files
 - `scripts/verify.py` — round-trip chemistry check
+- `scripts/find-attachment.ps1` — resolve the newest chat-pasted/attached image
 - `scripts/recognize.py` — optional DECIMER image → SMILES
 - `scripts/setup.ps1` — venv creation and `-Check` diagnostics
 - `REFERENCE.md` — CDXML internals, stereo, troubleshooting, limitations

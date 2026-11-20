@@ -47,7 +47,8 @@ param(
     [string]$Title,
     [string]$Labels,
     [switch]$CoordGen,
-    [switch]$Close
+    [switch]$Close,
+    [int]$AttachmentMinutes = 30
 )
 
 $ErrorActionPreference = 'Stop'
@@ -70,7 +71,19 @@ $cdxml = Join-Path $OutDir ($Name + '.cdxml')
 
 $recognised = $null
 if ($PSCmdlet.ParameterSetName -eq 'Image') {
-    $img = (Resolve-Path -LiteralPath $Image).Path
+    if ($Image -match '^(latest|chat|paste|last)$') {
+        # the user pasted/attached the picture in the chat instead of giving a path
+        $found = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'find-attachment.ps1') `
+            -Minutes $AttachmentMinutes -OutDir (Join-Path $OutDir 'input') | ConvertFrom-Json
+        if (-not $found.ok) {
+            $found | ConvertTo-Json -Compress
+            exit 1
+        }
+        $img = $found.path
+    }
+    else {
+        $img = (Resolve-Path -LiteralPath $Image).Path
+    }
     $recognised = Invoke-Json $py @((Join-Path $scripts 'recognize.py'), $img)
     if (-not $recognised.ok) {
         $recognised | ConvertTo-Json -Compress

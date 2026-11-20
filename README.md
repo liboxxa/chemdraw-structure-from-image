@@ -61,6 +61,9 @@ powershell -File scripts\draw.ps1 -Smiles "CC(=O)Oc1ccccc1C(=O)O" -Name aspirin 
 # image (vision model not needed if DECIMER is installed)
 powershell -File scripts\draw.ps1 -Image .\figure3a.png -Name 3a -OutDir .\out -Title "3a"
 
+# image the user pasted / attached in the chat (no file path needed)
+powershell -File scripts\draw.ps1 -Image latest -Name 3a -OutDir .\out
+
 # molfile with 2D coordinates
 powershell -File scripts\draw.ps1 -Mol .\ligand.mol -Name ligand
 ```
@@ -87,9 +90,3 @@ ChemDraw is left open with the drawing so it can be edited further; pass
 ChemDraw 22.0.0.22 (ChemOffice Suite 2022), Windows 11, Python 3.12,
 RDKit 2026.09.2, DECIMER 2.8.1 — aspirin, caffeine, ibuprofen, paclitaxel,
 pyrrole, methylammonium, (R)-butan-2-ol.
-
-## Contributing
-
-`main` is protected: direct pushes are rejected for contributors. Fork the
-repository, work on a branch, and open a pull request against `main`.
-Force pushes and branch deletion are disabled.

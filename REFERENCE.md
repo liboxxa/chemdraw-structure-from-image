@@ -31,6 +31,27 @@ Everything the user then edits is a normal ChemDraw document.
   `NodeType="GenericNickname"` nodes that carry their own `<t>` text object;
   the generator emits these for `*` atoms, labels come from `--labels`.
 
+## Chat pasted / attached images
+
+DSH keeps images that were pasted or uploaded in the chat:
+
+| Location | What it is |
+|---|---|
+| `%TEMP%\codex-clipboard-<uuid>.png` | picture pasted into the chat window (contents pasted, not a file) |
+| `%DSH_HOME%\attachments\v1\objects\<sha256>` | files/images attached or uploaded to the conversation (content-addressed, no extension) |
+
+`scripts/find-attachment.ps1` scans both, sniffs the image signature, sorts by
+modification time and returns the newest one (JSON: `path`, `source`, `time`).
+`draw.ps1 -Image latest` calls it, copies the picture into `<OutDir>\input\`,
+and feeds it to the normal recognition step. `-AttachmentMinutes` (default 30)
+controls how far back to look.
+
+Caveats: the store is shared by all sessions, so "latest" means "the most recent
+image anywhere on this machine"; if several pictures were attached recently,
+pass the explicit path instead, or copy the wanted one manually. A text-only
+model still needs DECIMER installed to read the picture — `-Image latest` only
+solves the "where is the file" problem.
+
 ## Round-trip verification
 
 `run-chemdraw.ps1` also saves `<name>_roundtrip.mol` (ChemDraw's own
