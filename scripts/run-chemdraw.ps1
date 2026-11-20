@@ -6,8 +6,8 @@
 
 .DESCRIPTION
     Requires ChemDraw to be installed and activated for the current user.
-    The ChemDraw window is left open by default so the user can keep editing;
-    pass -Close to quit the document when done.
+    Exported test documents close by default. Pass -KeepOpen only for the
+    final document the user needs to inspect or edit.
 
 .PARAMETER Cdxml
     Path to the CDXML file produced by chemdraw_cdxml.py.
@@ -30,10 +30,13 @@ param(
     [Parameter(Mandatory = $true)][string]$Cdxml,
     [string]$OutDir,
     [switch]$NoAcs,
-    [switch]$Close
+    [switch]$Close,
+    [switch]$KeepOpen
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Close -and $KeepOpen) { throw 'Choose either -Close or -KeepOpen.' }
+$Close = -not $KeepOpen
 
 function Write-Json($obj) {
     $obj | ConvertTo-Json -Compress
@@ -86,6 +89,13 @@ $app = New-Object -ComObject ChemDraw.Application
 try { $app.Visible = $true } catch { }
 
 $doc = $null
+$result = $null
+$documentClosed = $false
+$applicationQuit = $false
+$remainingDocuments = $null
+$cleanupError = $null
+$initialDocuments = $app.Documents
+$initialDocumentCount = $initialDocuments.Count
 try {
     $doc = $app.Documents.Open($src)
     if (-not $doc) { throw "ChemDraw could not open $src (is the file a valid CDXML?)" }
@@ -137,16 +147,48 @@ try {
         warning_details = $warningDetails
         warning_audit_error = $auditError
         audit_cdxml = if (Test-Path -LiteralPath $outAudit) { $outAudit } else { $null }
+        document_kept_open = [bool]$KeepOpen
     }
-    $result | ConvertTo-Json -Depth 6 -Compress
+    if ($KeepOpen) { $doc.SaveAs($outCdx) }
 }
 catch {
-    Write-Json ([ordered]@{ ok = $false; error = $_.Exception.Message })
-    exit 1
+    $result = [ordered]@{ ok = $false; error = $_.Exception.Message }
 }
 finally {
-    if ($Close -and $doc) { try { $doc.Close() } catch { } }
+    if ($Close -and $doc) {
+        try {
+            $doc.Close()
+            $documentClosed = $true
+            # ChemDraw can defer removing a closed document until its COM
+            # reference is released and the server processes the close event.
+            if ([Runtime.InteropServices.Marshal]::IsComObject($doc)) {
+                [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($doc)
+            }
+        } catch { $cleanupError = $_.Exception.Message }
+    }
     if ($Close) {
-        try { if ($app.Documents.Count -eq 0) { $app.Quit() } } catch { }
+        try {
+            # Keep the COM collection in a variable before reading Count;
+            # chaining can invoke PowerShell member enumeration instead.
+            $remainingCollection = $app.Documents
+            $remainingDocuments = $remainingCollection.Count
+            if ($null -eq $remainingDocuments) { throw 'Could not verify remaining ChemDraw document count' }
+            for ($attempt = 0; $attempt -lt 20 -and $remainingDocuments -gt $initialDocumentCount; $attempt++) {
+                Start-Sleep -Milliseconds 100
+                $remainingDocuments = $remainingCollection.Count
+            }
+            if ($remainingDocuments -eq 0) { $app.Quit(); $applicationQuit = $true }
+        } catch { $cleanupError = $_.Exception.Message }
     }
 }
+$result.document_closed = $documentClosed
+$result.application_quit = $applicationQuit
+$result.remaining_documents = $remainingDocuments
+$result.initial_documents = $initialDocumentCount
+$result.cleanup_error = $cleanupError
+if ($Close -and $doc -and -not $documentClosed) {
+    $result.ok = $false
+    $result.error = 'Export completed, but its ChemDraw document did not close: ' + $cleanupError
+}
+$result | ConvertTo-Json -Depth 6 -Compress
+if (-not $result.ok) { exit 1 }

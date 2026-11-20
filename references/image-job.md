@@ -46,6 +46,10 @@ Foreign letters at the crop boundary are not atoms unless connected to the figur
 Run reproduce.ps1. It retains original image, input graph, presentation,
 CDXML, CDX, PNG, MOL, warning audit and result JSON. Keep this job until reviewed.
 Record the skill commit used separately when testing a particular revision.
+Exports close their own ChemDraw document by default to avoid window buildup.
+Use -KeepOpen only for a final result actively being reviewed; close the prior
+owned candidate before keeping another open. Other and unsaved documents are
+outside this cleanup scope.
 
 Compare full source and full result, then inspect crops by corresponding atoms:
 

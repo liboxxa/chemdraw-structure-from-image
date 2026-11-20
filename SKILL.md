@@ -64,7 +64,19 @@ Use the Python interpreter reported by setup.ps1, not an arbitrary system Python
 
 ## Output constraints
 
-Always build CDXML and export through locally activated ChemDraw COM. Apply ACS Document 1996 (14.4 pt bonds, Arial 10 pt labels); see [REFERENCE.md](REFERENCE.md) for installation and CDXML details. Never overwrite existing deliverables. Leave ChemDraw open unless `-Close` was requested. Default output directory is Desktop.
+Always build CDXML and export through locally activated ChemDraw COM. Apply ACS Document 1996 (14.4 pt bonds, Arial 10 pt labels); see [REFERENCE.md](REFERENCE.md) for installation and CDXML details. Never overwrite existing deliverables. Default output directory is Desktop.
+
+## ChemDraw window lifecycle
+
+**测试、失败候选、中间版本导出后，及时关闭本次打开的 ChemDraw 文档，不堆积窗口。**
+All three export entry points close their own document by default after saving,
+and quit their own application only when it has no remaining documents.
+Use `-KeepOpen` explicitly for at most one final result being inspected/edited.
+`-Close` remains supported. Inspect saved PNGs from disk during iteration;
+do not keep every export open just to compare them. Before the next attempt,
+close the previous owned, saved candidate. Never bulk-close user documents,
+unsaved work or another active test's document, and never kill all ChemDraw
+processes. Preserve archived CDX/PNG/MOL/audit files when closing a window.
 
 For image reproduction, matching source proportions takes precedence over the
 default 10 pt label size unless the user explicitly requires strict ACS fonts.

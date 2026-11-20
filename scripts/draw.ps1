@@ -52,12 +52,14 @@ param(
     [string]$SourceImage,
     [switch]$CoordGen,
     [switch]$Close,
+    [switch]$KeepOpen,
     [switch]$KeepIntermediates,
     [int]$AttachmentMinutes = 30
 )
 
 $ErrorActionPreference = 'Stop'
 $scripts = $PSScriptRoot
+if ($Close -and $KeepOpen) { throw 'Choose either -Close or -KeepOpen.' }
 if ($SourceImage -and $PSCmdlet.ParameterSetName -ne 'SourceGraph') {
     throw 'Image reproduction requires -SourceGraph. SMILES/database/MOL automatic layouts cannot be substituted for the supplied image.'
 }
@@ -145,7 +147,7 @@ if (-not $drawn.ok) {
 
 $runArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $scripts 'run-chemdraw.ps1'),
     '-Cdxml', $cdxml, '-OutDir', $OutDir)
-if ($Close) { $runArgs += '-Close' }
+if ($KeepOpen) { $runArgs += '-KeepOpen' } else { $runArgs += '-Close' }
 if ($drawn.source_style) { $runArgs += '-NoAcs' }
 $builtLines = & powershell.exe @runArgs 2>&1
 $built = ($builtLines | Where-Object { $_ -match '^\s*\{' } | Select-Object -Last 1)
@@ -190,6 +192,9 @@ $result = [ordered]@{
     source_binding = $sourceBinding
     source_style = $drawn.source_style
     audit_cdxml = $builtJson.audit_cdxml
+    document_closed = $builtJson.document_closed
+    application_quit = $builtJson.application_quit
+    cleanup_error = $builtJson.cleanup_error
     error      = $builtJson.error
 }
 # The MOL is an internal verification artifact, never a user deliverable.

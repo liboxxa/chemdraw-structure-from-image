@@ -21,7 +21,7 @@ label-only checks fail closed.
 image ──(your vision model, or bundled DECIMER OCR)──�?SMILES
       ──RDKit 2D layout──�?CDXML (ACS 1996 page/bond/font settings baked in)
       ──ChemDraw COM automation──�?apply "ACS Document 1996.cds"
-      ──�?.cdx (editable) + .png preview, document left open in ChemDraw
+      ──�?.cdx (editable) + .png preview, owned document closed after export
       ──round-trip MOL check──�?verified: true/false
 ```
 
@@ -80,8 +80,9 @@ Output JSON contains `verified` (round-trip chemistry check), `formula`, `mw`,
 ChemDraw `warnings`, and the paths of the `.cdx` and `.png` outputs. By default,
 files are written to the current user's Desktop.
 
-ChemDraw is left open with the drawing so it can be edited further; pass
-`-Close` to quit it.
+Exported test documents close automatically. Pass `-KeepOpen` only for a final
+result you are actively inspecting or editing. Other and unsaved documents are
+never bulk-closed.
 
 ## Notes for recipients
 
