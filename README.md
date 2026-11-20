@@ -87,3 +87,9 @@ ChemDraw is left open with the drawing so it can be edited further; pass
 ChemDraw 22.0.0.22 (ChemOffice Suite 2022), Windows 11, Python 3.12,
 RDKit 2026.09.2, DECIMER 2.8.1 — aspirin, caffeine, ibuprofen, paclitaxel,
 pyrrole, methylammonium, (R)-butan-2-ol.
+
+## Contributing
+
+`main` is protected: direct pushes are rejected for contributors. Fork the
+repository, work on a branch, and open a pull request against `main`.
+Force pushes and branch deletion are disabled.
