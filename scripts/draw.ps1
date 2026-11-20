@@ -145,14 +145,44 @@ if (-not $drawn.ok) {
     exit 1
 }
 
+$hasLabelBoxes = $false
+if ($SourceGraph -and $DisplayGroups) {
+    $presentationData = Get-Content -LiteralPath $DisplayGroups -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($g in @($presentationData.display_groups)) {
+        if ($g -and $g.PSObject.Properties['label_box']) { $hasLabelBoxes = $true }
+    }
+}
+
 $runArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $scripts 'run-chemdraw.ps1'),
     '-Cdxml', $cdxml, '-OutDir', $OutDir)
-if ($KeepOpen) { $runArgs += '-KeepOpen' } else { $runArgs += '-Close' }
+if ($KeepOpen -and -not $hasLabelBoxes) { $runArgs += '-KeepOpen' } else { $runArgs += '-Close' }
 if ($drawn.source_style) { $runArgs += '-NoAcs' }
 $builtLines = & powershell.exe @runArgs 2>&1
 $built = ($builtLines | Where-Object { $_ -match '^\s*\{' } | Select-Object -Last 1)
 $builtJson = $null
 try { $builtJson = ($built | Out-String).Trim() | ConvertFrom-Json } catch { $builtJson = [pscustomobject]@{ ok = $false; error = (($builtLines | Out-String).Trim()) } }
+
+$registration = $null
+if ($hasLabelBoxes -and $builtJson.ok) {
+    $registered = Join-Path $OutDir ($Name + '_registered.cdxml')
+    $registration = Invoke-Json $py @((Join-Path $scripts 'register_labels.py'), '--graph', (Resolve-Path -LiteralPath $SourceGraph).Path,
+        '--groups', (Resolve-Path -LiteralPath $DisplayGroups).Path, '--cdxml', $cdxml, '--audit', $builtJson.audit_cdxml,
+        '--png', $builtJson.png,
+        '--out', $registered, '--report', (Join-Path $OutDir ($Name + '_label-registration.json')))
+    if (-not $registration.ok) {
+        $builtJson.ok = $false
+        $builtJson | Add-Member -NotePropertyName error -NotePropertyValue ('Source label registration failed: ' + $registration.error) -Force
+    } elseif ($registration.changed) {
+        $registeredArgs = @($runArgs)
+        $registeredArgs[[array]::IndexOf($registeredArgs, $cdxml)] = $registered
+        if ($KeepOpen) { $registeredArgs[[array]::IndexOf($registeredArgs, '-Close')] = '-KeepOpen' }
+        $registeredLines = & powershell.exe @registeredArgs 2>&1
+        $registeredJson = ($registeredLines | Where-Object { $_ -match '^\s*\{' } | Select-Object -Last 1)
+        try { $builtJson = ($registeredJson | Out-String).Trim() | ConvertFrom-Json } catch {
+            $builtJson = [pscustomobject]@{ ok = $false; error = (($registeredLines | Out-String).Trim()) }
+        }
+    }
+}
 
 # Round-trip check: let ChemDraw write a MOL file and compare it with the input
 # structure, so silent chemical errors (lost aromaticity, wrong charge) fail loudly.
@@ -191,6 +221,8 @@ $result = [ordered]@{
     layout_mode = if ($PSCmdlet.ParameterSetName -eq 'SourceGraph') { 'source_coordinates' } elseif ($PSCmdlet.ParameterSetName -eq 'Mol' -and -not $CoordGen) { 'mol_coordinates' } else { 'generated' }
     source_binding = $sourceBinding
     source_style = $drawn.source_style
+    label_registration = $registration
+    needs_presentation_review = [bool]($registration -and $registration.changed -and -not $registration.font_metrics_match)
     audit_cdxml = $builtJson.audit_cdxml
     document_closed = $builtJson.document_closed
     application_quit = $builtJson.application_quit

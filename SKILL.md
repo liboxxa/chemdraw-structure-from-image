@@ -87,6 +87,16 @@ ordinary SMILES/MOL and existing ACS fixtures remain unchanged. A large font
 relative to source bonds can hide CH3 connection lines even with zero chemical
 warnings. Correct the font ratio before moving atom coordinates to make room.
 
+If condensed-label placement or its connecting angle still drifts, measure the
+whole source word's `label_box` in original pixels and add it to that group's
+presentation record. `reproduce.ps1` then renders a closed initial candidate,
+measures the actual PNG ink through the ChemDraw audit, registers only outer
+label positions and exports a separate registered candidate. Backbone vertices
+remain fixed; both candidates are archived. Read
+[references/label-registration.md](references/label-registration.md). Inspect
+`needs_presentation_review` and the registration metrics; they do not replace
+the final full-source/PNG comparison.
+
 `verified` refers only to the chemical MOL round-trip, including tetrahedral and alkene stereo. Missing verification fails closed. R-group label-only verification is unsupported and fails closed; matching label names cannot prove attachment positions or connectivity. Do not discard salts, charges, isotopes or unspecified stereochemistry simply to pass validation. Enhanced stereo and unsupported query structures require a different verified representation, not silent simplification.
 
 ## Regression checks

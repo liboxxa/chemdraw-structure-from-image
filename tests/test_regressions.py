@@ -17,9 +17,55 @@ from display_groups import collapse_groups
 from source_presentation import apply_source_presentation
 from source_job import sha256, validate_source
 from source_style import apply_source_style
+from register_labels import register_labels, raster_frame, actual_ink_box
 
 
 class Regressions(unittest.TestCase):
+    def test_raster_ink_measurement_does_not_use_padded_font_box(self):
+        from PIL import Image,ImageDraw
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'render.png'
+            im=Image.new('L',(450,200),255)
+            ImageDraw.Draw(im).rectangle((50,60,100,80),fill=0)
+            im.save(path)
+            audit=ET.fromstring('<CDXML><page><fragment BoundingBox="10 20 60 40"/></page></CDXML>')
+            frame=raster_frame(audit,path)
+            measured=actual_ink_box(frame,[12,23,23,30])
+            self.assertAlmostEqual(measured[0],14,places=2)
+            self.assertAlmostEqual(measured[1],25.2,places=2)
+            self.assertLess(measured[2],23)
+
+    def test_source_label_registration_moves_only_the_outer_label(self):
+        mol=layout(Chem.MolFromSmiles('COCC(=O)O'),False)
+        original=Chem.Mol(mol)
+        conf=original.GetConformer()
+        graph={'atoms':[{'x':conf.GetAtomPosition(i).x,'y':-conf.GetAtomPosition(i).y} for i in range(6)]}
+        x,y=graph['atoms'][1]['x'],graph['atoms'][1]['y']
+        group={'anchor':1,'atoms':[0,1],'label':'OCH3','display_text':'OCH3','label_box':[x-1,y-1,x+1,y+1]}
+        xml,_=build_cdxml(mol,'register')
+        xml=collapse_groups(xml,original,[group])
+        root=ET.fromstring(xml)
+        atom_nodes={int(n.get('id'))-2:n for n in root.iter('n') if int(n.get('id'))<8}
+        src0,src1=graph['atoms'][:2]
+        p0=tuple(map(float,atom_nodes[0].get('p').split()));p1=tuple(map(float,atom_nodes[1].get('p').split()))
+        scale=(p1[0]-p0[0])/(src1['x']-src0['x'])
+        tx,ty=p0[0]-scale*src0['x'],p0[1]-scale*src0['y']
+        target=[(x-1)*scale+tx,(y-1)*scale+ty,(x+1)*scale+tx,(y+1)*scale+ty]
+        fragment=next(n for n in root.iter('n') if n.get('NodeType')=='Fragment')
+        old=tuple(map(float,fragment.get('p').split()))
+        fragment.find('t').set('BoundingBox',' '.join(str(v+(2 if i%2==0 else -3)) for i,v in enumerate(target)))
+        audit=ET.tostring(root,encoding='unicode')
+        registered,report=register_labels(xml,audit,graph,{'display_groups':[group]})
+        updated=ET.fromstring(registered)
+        moved=next(n for n in updated.iter('n') if n.get('NodeType')=='Fragment')
+        new=tuple(map(float,moved.get('p').split()))
+        self.assertAlmostEqual(new[0],old[0]-2,places=3)
+        self.assertAlmostEqual(new[1],old[1]+3,places=3)
+        self.assertTrue(report['font_metrics_match'])
+        original_positions={n.get('id'):n.get('p') for n in ET.fromstring(xml).iter('n') if n.get('NodeType')!='Fragment'}
+        updated_positions={n.get('id'):n.get('p') for n in updated.iter('n') if n.get('NodeType')!='Fragment'}
+        self.assertEqual(original_positions,updated_positions)
+
     def test_source_aromatic_kekule_bonds_preserve_drawn_positions(self):
         data = {'atoms':[{'element':'C','x':30*math.cos(i*math.pi/3),'y':30*math.sin(i*math.pi/3)} for i in range(6)],
                 'bonds':[{'begin':i,'end':(i+1)%6,'order':2 if i%2==0 else 1} for i in range(6)],'uncertainties':[]}
