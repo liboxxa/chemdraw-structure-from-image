@@ -1,0 +1,21 @@
+{
+  "display_groups": [
+    {
+      "anchor": 3,
+      "atoms": [
+        3,
+        4,
+        5
+      ],
+      "label": "HOOC"
+    },
+    {
+      "anchor": 1,
+      "atoms": [
+        0,
+        1
+      ],
+      "label": "OCH3"
+    }
+  ]
+}

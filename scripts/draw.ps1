@@ -47,6 +47,7 @@ param(
     [string]$Title,
     [double]$BondLength = 14.4,
     [string]$Labels,
+    [string]$DisplayGroups,
     [switch]$CoordGen,
     [switch]$Close,
     [switch]$KeepIntermediates,
@@ -108,6 +109,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Mol') { $genArgs += @('--mol', (Resolve-Path
 else { $genArgs += @('--smiles', $Smiles) }
 if ($Title) { $genArgs += @('--title', $Title) }
 if ($Labels) { $genArgs += @('--labels', $Labels) }
+if ($DisplayGroups) { $genArgs += @('--display-groups', (Resolve-Path -LiteralPath $DisplayGroups).Path) }
 if ($BondLength -ne 14.4) { $genArgs += @('--bond-length', $BondLength.ToString([Globalization.CultureInfo]::InvariantCulture)) }
 if ($PSCmdlet.ParameterSetName -eq 'Mol') { $genArgs += '--preserve-coordinates' }
 if ($CoordGen) { $genArgs += '--coordgen' }

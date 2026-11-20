@@ -11,9 +11,45 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from chemdraw_cdxml import build_cdxml, layout
 from trace_graph import trace
+from display_groups import collapse_groups
 
 
 class Regressions(unittest.TestCase):
+    def test_condensed_labels_keep_hidden_chemistry(self):
+        mol = layout(Chem.MolFromSmiles('COCC(=O)O'), False)
+        original = Chem.Mol(mol)
+        xml, _ = build_cdxml(mol, 'groups')
+        groups = json.loads((ROOT / 'tests/condensed.groups.json').read_text())['display_groups']
+        root = ET.fromstring(collapse_groups(xml, original, groups))
+        page = root.find('page')
+        self.assertEqual([s.text for s in root.iter('s')], ['COOH', 'OCH3'])
+        self.assertEqual(len(page.findall('b')), 2)
+        self.assertEqual(len(list(root.iter('b'))), original.GetNumBonds() + 2)
+        ids = [e.get('id') for e in page.iter() if e.get('id')]
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_wrong_condensed_label_rejected(self):
+        mol = layout(Chem.MolFromSmiles('COCC(=O)O'), False)
+        original = Chem.Mol(mol)
+        xml, _ = build_cdxml(mol, 'invalid')
+        with self.assertRaises(ValueError):
+            collapse_groups(xml, original, [{'anchor':3,'atoms':[3,4,5],'label':'OCH3'}])
+
+    def test_external_stereo_bond_survives_condensing(self):
+        mol = layout(Chem.MolFromSmiles('COCC(=O)O'), False)
+        original = Chem.Mol(mol)
+        xml, _ = build_cdxml(mol, 'stereo-display')
+        root = ET.fromstring(xml)
+        bond = next(b for b in root.find('page').findall('b') if {b.get('B'), b.get('E')} == {'3', '4'})
+        bond.set('Display', 'WedgedHashBegin')
+        bond_id = bond.get('id')
+        result = ET.fromstring(collapse_groups(ET.tostring(root, encoding='unicode'), original,
+            [{'anchor':1, 'atoms':[0,1], 'label':'OCH3'}]))
+        displayed = next(b for b in result.find('page').findall('b') if b.get('id') == bond_id)
+        self.assertEqual(displayed.get('Display'), 'WedgedHashBegin')
+        self.assertEqual(displayed.get('E'), '4')
+        self.assertNotEqual(displayed.get('B'), '3')
+
     def test_alkene_directions_are_not_wedges(self):
         for smiles in ('C/C=C/C', 'C/C=C\\C'):
             mol = layout(Chem.MolFromSmiles(smiles), False)

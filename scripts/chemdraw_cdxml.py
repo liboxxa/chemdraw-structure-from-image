@@ -310,6 +310,7 @@ def main():
     ap.add_argument("--coordgen", action="store_true",
                     help="use RDKit's CoordGen layout (nicer for fused rings)")
     ap.add_argument("--labels", help="comma separated labels for dummy atoms (e.g. R1,R2)")
+    ap.add_argument("--display-groups", help="JSON file of explicit condensed source labels")
     ap.add_argument("--preserve-coordinates", action="store_true",
                     help="keep coordinates from --mol instead of computing a new layout")
     args = ap.parse_args()
@@ -320,6 +321,7 @@ def main():
     mol = load_molecule(args)
     mol = layout(mol, args.coordgen, preserve=bool(args.mol and args.preserve_coordinates))
     smiles = Chem.MolToSmiles(mol)
+    chemistry = Chem.Mol(mol)
 
     label_values = args.labels.split(",") if args.labels else None
     dummy_count = sum(1 for a in mol.GetAtoms() if a.GetAtomicNum() == 0)
@@ -328,6 +330,10 @@ def main():
     xml, used_bond = build_cdxml(mol, name=args.out.split("\\")[-1].split("/")[-1],
                                  title=args.title, bond_length=args.bond_length,
                                  labels=label_values)
+    if args.display_groups:
+        from display_groups import collapse_groups
+        with open(args.display_groups, encoding='utf-8-sig') as fh:
+            xml = collapse_groups(xml, chemistry, json.load(fh)['display_groups'])
     with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(xml)
 
