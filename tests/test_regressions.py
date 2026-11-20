@@ -2,6 +2,7 @@
 import json
 import sys
 import unittest
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from rdkit import Chem
@@ -13,9 +14,29 @@ from chemdraw_cdxml import build_cdxml, layout
 from trace_graph import trace
 from display_groups import collapse_groups
 from source_presentation import apply_source_presentation
+from source_job import sha256, validate_source
 
 
 class Regressions(unittest.TestCase):
+    def test_source_job_rejects_wrong_image_and_empty_trace(self):
+        with tempfile.TemporaryDirectory() as td:
+            image = Path(td) / 'source.png'
+            graph = Path(td) / 'graph.json'
+            image.write_bytes(b'one exact source image')
+            data = {'source': {'sha256': sha256(image)},
+                    'atoms':[{'element':'C','x':0,'y':0},{'element':'C','x':1,'y':1}],
+                    'bonds':[{'begin':0,'end':1}], 'uncertainties':[]}
+            graph.write_text(json.dumps(data), encoding='utf-8')
+            self.assertTrue(validate_source(image, graph)['ok'])
+            image.write_bytes(b'a different image')
+            with self.assertRaises(ValueError):
+                validate_source(image, graph)
+            data['source']['sha256'] = sha256(image)
+            data['uncertainties'] = ['unreadable side chain']
+            graph.write_text(json.dumps(data), encoding='utf-8')
+            with self.assertRaises(ValueError):
+                validate_source(image, graph)
+
     def test_complex_source_keeps_visible_h_wedges_and_layout(self):
         data = json.loads((ROOT / 'tests/complex-source.graph.json').read_text())
         mol = trace(data)

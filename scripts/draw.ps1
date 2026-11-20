@@ -49,6 +49,7 @@ param(
     [double]$BondLength = 14.4,
     [string]$Labels,
     [string]$DisplayGroups,
+    [string]$SourceImage,
     [switch]$CoordGen,
     [switch]$Close,
     [switch]$KeepIntermediates,
@@ -57,6 +58,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $scripts = $PSScriptRoot
+if ($SourceImage -and $PSCmdlet.ParameterSetName -ne 'SourceGraph') {
+    throw 'Image reproduction requires -SourceGraph. SMILES/database/MOL automatic layouts cannot be substituted for the supplied image.'
+}
 
 function Invoke-Json([string]$exe, [string[]]$argv) {
     $out = & $exe @argv 2>&1
@@ -68,6 +72,16 @@ $envReport = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Pat
 $py = $envReport.python
 if (-not $py) { throw 'No Python with RDKit found. Run scripts/setup.ps1 first.' }
 if (-not $envReport.rdkit) { throw "RDKit missing for $py. Run scripts/setup.ps1 first." }
+$sourceBinding = $null
+if ($SourceImage) {
+    $sourceBinding = Invoke-Json $py @((Join-Path $scripts 'source_job.py'), 'check',
+        (Resolve-Path -LiteralPath $SourceImage).Path, (Resolve-Path -LiteralPath $SourceGraph).Path)
+    if (-not $sourceBinding.ok) { $sourceBinding | ConvertTo-Json -Compress; exit 1 }
+    $KeepIntermediates = $true
+    # The graph may carry its presentation sidecar, so an agent cannot forget
+    # source CH3/OCH3 labels just by omitting -DisplayGroups.
+    if (-not $DisplayGroups) { $DisplayGroups = $SourceGraph }
+}
 
 if (-not $OutDir) { $OutDir = [Environment]::GetFolderPath('Desktop') }
 if (-not $Name) { $Name = 'ChemDraw-' + (Get-Date -Format 'yyyyMMdd-HHmmss') }
@@ -172,6 +186,7 @@ $result = [ordered]@{
     status = if (-not $builtJson.ok) { 'export_failed' } elseif ($builtJson.warnings -gt 0) { 'needs_warning_review' } else { 'exported_requires_source_review' }
     source_verified = $null
     layout_mode = if ($PSCmdlet.ParameterSetName -eq 'SourceGraph') { 'source_coordinates' } elseif ($PSCmdlet.ParameterSetName -eq 'Mol' -and -not $CoordGen) { 'mol_coordinates' } else { 'generated' }
+    source_binding = $sourceBinding
     audit_cdxml = $builtJson.audit_cdxml
     error      = $builtJson.error
 }
@@ -188,6 +203,14 @@ if ($result.ok -and $result.verified -eq $false) { $result.ok = $false; if (-not
 if (-not $KeepIntermediates -and $result.ok -and -not $result.needs_warning_review -and $builtJson.audit_cdxml) {
     Remove-Item -LiteralPath $builtJson.audit_cdxml -Force -ErrorAction SilentlyContinue
     $result.audit_cdxml = $null
+}
+if ($sourceBinding) {
+    $inputImageCopy = Join-Path $OutDir ($Name + '_input' + [System.IO.Path]::GetExtension($SourceImage))
+    Copy-Item -LiteralPath $SourceImage -Destination $inputImageCopy
+    Copy-Item -LiteralPath $SourceGraph -Destination (Join-Path $OutDir ($Name + '_input.graph.json'))
+    if ($DisplayGroups) { Copy-Item -LiteralPath $DisplayGroups -Destination (Join-Path $OutDir ($Name + '_input.groups.json')) }
+    $result.archive_manifest = Join-Path $OutDir ($Name + '_result.json')
+    $result | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $result.archive_manifest -Encoding UTF8
 }
 $result | ConvertTo-Json -Depth 8 -Compress
 if (-not $result.ok) { exit 1 }

@@ -47,7 +47,7 @@ def collapse_groups(xml, mol, groups):
         # its display for right-aligned labels (COOH -> visible HOOC).
         if 'display_text' in group:
             import re
-            variants = {'CH3': ('CH3', 'H3C'), 'OCH3': ('OCH3', 'H3CO'), 'HOOC': ('HOOC',), 'COOH': ('COOH',)}
+            variants = {'CH3': ('CH3', 'H3C'), 'OCH3': ('OCH3', 'H3CO', 'CH3O'), 'HOOC': ('HOOC',), 'COOH': ('COOH',)}
             literal = group['display_text']
             if literal not in variants[label]:
                 raise ValueError('Display text must describe the same condensed group')

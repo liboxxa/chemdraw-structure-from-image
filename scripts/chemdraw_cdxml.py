@@ -359,7 +359,7 @@ def main():
     if args.display_groups:
         from display_groups import collapse_groups
         with open(args.display_groups, encoding='utf-8-sig') as fh:
-            xml = collapse_groups(xml, chemistry, json.load(fh)['display_groups'])
+            xml = collapse_groups(xml, chemistry, json.load(fh).get('display_groups', []))
     with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(xml)
 
