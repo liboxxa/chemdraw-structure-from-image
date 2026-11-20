@@ -73,13 +73,14 @@ def main():
         missing = [w for w in wanted if w not in written]
         print(json.dumps({
             "ok": True,
-            "match": not missing,
+            "match": False,
+            "error": "Label presence alone cannot verify R-group connectivity; graph verification required",
             "skipped_smiles": "structure contains R-group / dummy atoms",
             "expected_labels": wanted,
             "chemdraw_labels": written,
             "missing": missing,
         }, ensure_ascii=False))
-        return 0 if not missing else 2
+        return 2
 
     exp = Chem.MolToSmiles(expected)
     mol = Chem.MolFromMolFile(args.mol, sanitize=True, removeHs=True)

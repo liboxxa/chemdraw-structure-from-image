@@ -49,6 +49,7 @@ param(
     [string]$Labels,
     [switch]$CoordGen,
     [switch]$Close,
+    [switch]$KeepIntermediates,
     [int]$AttachmentMinutes = 30
 )
 
@@ -96,7 +97,10 @@ if ($PSCmdlet.ParameterSetName -eq 'Image') {
         $recognised | ConvertTo-Json -Compress
         exit 1
     }
-    $Smiles = $recognised.smiles
+    # OCR is a proposal, never an image-verified chemical structure.
+    [ordered]@{ ok = $false; status = 'needs_image_review'; candidate = $recognised;
+        source_image = $img; error = 'Compare every atom, bond and stereo feature against the image, then call -Smiles or -Mol with the reviewed structure.' } | ConvertTo-Json -Depth 8 -Compress
+    exit 2
 }
 
 $genArgs = @((Join-Path $scripts 'chemdraw_cdxml.py'), '--out', $cdxml)
@@ -132,7 +136,7 @@ if ($builtJson.ok -and $builtJson.mol) {
 }
 
 $result = [ordered]@{
-    ok         = [bool]$builtJson.ok
+    ok         = [bool]($builtJson.ok -and $verified -and $verified.ok -and $verified.match)
     verified   = if ($verified) { [bool]$verified.match } else { $null }
     name       = $Name
     smiles     = $drawn.smiles
@@ -154,13 +158,14 @@ $result = [ordered]@{
     error      = $builtJson.error
 }
 # The MOL is an internal verification artifact, never a user deliverable.
-if ($builtJson.mol -and (Test-Path -LiteralPath $builtJson.mol)) {
+if (-not $KeepIntermediates -and $result.ok -and $builtJson.mol -and (Test-Path -LiteralPath $builtJson.mol)) {
     Remove-Item -LiteralPath $builtJson.mol -Force -ErrorAction SilentlyContinue
 }
-if (Test-Path -LiteralPath $cdxml) {
+if (-not $KeepIntermediates -and $result.ok -and (Test-Path -LiteralPath $cdxml)) {
     Remove-Item -LiteralPath $cdxml -Force -ErrorAction SilentlyContinue
 }
 if ($verified -and -not $verified.match) { $result.ok = $false; $result.error = 'Round-trip verification failed; drawing was not accepted.' }
+if (-not $result.ok -and -not $result.error) { $result.error = 'Required round-trip verification is missing or failed; intermediates retained.' }
 if ($result.ok -and $result.verified -eq $false) { $result.ok = $false; if (-not $result.error) { $result.error = 'Round-trip verification failed; drawing was not accepted.' } }
 $result | ConvertTo-Json -Compress
 if (-not $result.ok) { exit 1 }

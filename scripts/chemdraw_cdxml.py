@@ -203,9 +203,9 @@ def build_cdxml(mol, name, title=None, bond_length=ACS["BondLength"], fit=True, 
     for b in mol.GetBonds():
         d = b.GetBondDir()
         # CDXML's wedge semantics are opposite after the y-axis reflection.
-        if d in (Chem.BondDir.BEGINWEDGE, Chem.BondDir.ENDUPRIGHT):
+        if d == Chem.BondDir.BEGINWEDGE:
             wedge[b.GetIdx()] = "WedgedHashBegin"
-        elif d in (Chem.BondDir.BEGINDASH, Chem.BondDir.ENDDOWNRIGHT):
+        elif d == Chem.BondDir.BEGINDASH:
             wedge[b.GetIdx()] = "WedgeBegin"
 
     parts = [HEADER.format(name=xml_escape(name), pw=int(PAGE_W), ph=int(PAGE_H), **ACS)]

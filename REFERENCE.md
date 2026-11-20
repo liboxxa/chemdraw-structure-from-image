@@ -43,7 +43,8 @@ DSH keeps images that were pasted or uploaded in the chat:
 `scripts/find-attachment.ps1` scans both, sniffs the image signature, sorts by
 modification time and returns the newest one (JSON: `path`, `source`, `time`).
 `draw.ps1 -Image latest` calls it, copies the picture into `<OutDir>\input\`,
-and feeds it to the normal recognition step. `-AttachmentMinutes` (default 30)
+and feeds it to the candidate-only recognition step. Review the candidate
+against the actual image before calling -Smiles or -Mol. `-AttachmentMinutes` (default 30)
 controls how far back to look.
 
 Caveats: the store is shared by all sessions, so "latest" means "the most recent
@@ -59,8 +60,8 @@ interpretation). `verify.py` compares it with the requested structure:
 
 - normal molecules — canonical SMILES must be identical; a mismatch reports
   both formulas (lost aromaticity, wrong charge, extra/missing hydrogens);
-- R-group structures — the generic labels in the molfile atom block must match
-  the requested labels.
+- R-group structures — label presence is diagnostic only; verification fails
+  closed until connectivity and label attachment can be verified.
 
 This is what makes silent chemistry corruption (e.g. writing `Order="1"` for an
 aromatic bond) fail loudly instead of producing a plausible-looking drawing.

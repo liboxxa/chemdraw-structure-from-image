@@ -5,17 +5,24 @@ chemical structure into an editable **ChemDraw 22** document with the
 **ACS Document 1996** style applied, plus a PNG preview export. By default,
 outputs go to the current user's Desktop.
 
-Share the whole folder �?it contains no keys, no absolute paths and no machine
+Share the whole folder �?it contains no keys, no absolute paths and no machine
 state. Each recipient runs the one-time setup once.
+
+## Current validation behavior
+
+Image input returns an OCR candidate (needs_image_review) without exporting.
+Review the image, then use -Smiles or the source-coordinate -Mol workflow.
+See SKILL.md and references/tracing.md. Missing verification and R-group
+label-only checks fail closed.
 
 ## What it does
 
 ```
-image ──(your vision model, or bundled DECIMER OCR)──�?SMILES
-      ──RDKit 2D layout──�?CDXML (ACS 1996 page/bond/font settings baked in)
-      ──ChemDraw COM automation──�?apply "ACS Document 1996.cds"
-      ──�?.cdx (editable) + .png preview, document left open in ChemDraw
-      ──round-trip MOL check──�?verified: true/false
+image ──(your vision model, or bundled DECIMER OCR)──�?SMILES
+      ──RDKit 2D layout──�?CDXML (ACS 1996 page/bond/font settings baked in)
+      ──ChemDraw COM automation──�?apply "ACS Document 1996.cds"
+      ──�?.cdx (editable) + .png preview, document left open in ChemDraw
+      ──round-trip MOL check──�?verified: true/false
 ```
 
 ## Requirements
@@ -24,7 +31,7 @@ image ──(your vision model, or bundled DECIMER OCR)──�?SMILES
 |---|---|
 | Windows | COM automation of ChemDraw |
 | ChemDraw 22.x (2020+) | Installed **and activated**. The installer ships `ACS Document 1996.cds`, which the pipeline applies. |
-| Python 3.10 �?3.12 | `setup.ps1` creates a private venv; nothing is installed globally. |
+| Python 3.10 �?3.12 | `setup.ps1` creates a private venv; nothing is installed globally. |
 | Internet (first run only) | pip packages; DECIMER model weights (~285 MB) if `-WithOcr` is used. |
 
 ## Install
@@ -90,5 +97,5 @@ ChemDraw is left open with the drawing so it can be edited further; pass
 ## Verified on
 
 ChemDraw 22.0.0.22 (ChemOffice Suite 2022), Windows 11, Python 3.12,
-RDKit 2026.09.2, DECIMER 2.8.1 �?aspirin, caffeine, ibuprofen, paclitaxel,
+RDKit 2026.09.2, DECIMER 2.8.1 �?aspirin, caffeine, ibuprofen, paclitaxel,
 pyrrole, methylammonium, (R)-butan-2-ol.
