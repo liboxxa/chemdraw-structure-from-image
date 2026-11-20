@@ -85,12 +85,35 @@ def main():
         print(json.dumps({"ok": False, "error": "DECIMER returned no SMILES"}, ensure_ascii=False))
         return 1
 
-    smiles = smiles.strip()
+    raw_smiles = smiles.strip()
+    try:
+        from rdkit import Chem
+        mol = Chem.MolFromSmiles(raw_smiles, sanitize=True)
+    except Exception as exc:
+        mol = None
+        parse_error = str(exc)
+    if mol is None:
+        print(json.dumps({"ok": False, "error": "DECIMER returned invalid SMILES",
+                          "raw_smiles": raw_smiles,
+                          "detail": locals().get("parse_error", "parse failed")}, ensure_ascii=False))
+        return 1
+
+    # Canonical *isomeric* SMILES preserves @/@@ and /\\ stereochemistry while
+    # eliminating arbitrary atom ordering from DECIMER's output.
+    smiles = Chem.MolToSmiles(mol, canonical=True, isomericSmiles=True)
+    fragments = len(Chem.GetMolFrags(mol))
+    warnings = []
+    if fragments > 1:
+        warnings.append("multiple fragments/counterions detected")
+    if not Chem.FindMolChiralCenters(mol, includeUnassigned=True):
+        pass
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(smiles + "\n")
 
-    print(json.dumps({"ok": True, "smiles": smiles, "engine": "decimer"}, ensure_ascii=False))
+    print(json.dumps({"ok": True, "smiles": smiles, "raw_smiles": raw_smiles,
+                      "engine": "decimer", "fragments": fragments,
+                      "warnings": warnings}, ensure_ascii=False))
     return 0
 
 

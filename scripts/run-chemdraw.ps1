@@ -2,7 +2,7 @@
 .SYNOPSIS
     Drive the locally installed ChemDraw (22.x) through its COM automation
     interface: open a CDXML drawing, apply the ACS Document 1996 style sheet,
-    and save ChemDraw (.cdx), CDXML, SVG and PNG copies.
+    and save only the editable ChemDraw (.cdx) original and PNG preview.
 
 .DESCRIPTION
     Requires ChemDraw to be installed and activated for the current user.
@@ -96,27 +96,27 @@ try {
     }
 
     $outCdx = Join-Path $OutDir ($base + '.cdx')
-    $outCdxml = Join-Path $OutDir ($base + '_acs.cdxml')
-    $outSvg = Join-Path $OutDir ($base + '.svg')
     $outPng = Join-Path $OutDir ($base + '.png')
     $outMol = Join-Path $OutDir ($base + '_roundtrip.mol')
-    foreach ($f in @($outCdx, $outCdxml, $outSvg, $outPng, $outMol)) {
+    foreach ($f in @($outCdx, $outPng, $outMol)) {
         if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
     }
 
     $doc.SaveAs($outCdx)
-    $doc.SaveAs($outCdxml)
-    try { $doc.SaveAs($outSvg) } catch { }
-    try { $doc.SaveAs($outPng) } catch { }
-    try { $doc.SaveAs($outMol) } catch { }
+    $pngError = $null
+    try { $doc.SaveAs($outPng) } catch { $pngError = $_.Exception.Message }
+    # Internal verification artifact; the caller deletes it after validation.
+    $molError = $null
+    try { $doc.SaveAs($outMol) } catch { $molError = $_.Exception.Message }
+    if (-not (Test-Path -LiteralPath $outCdx)) { throw "ChemDraw did not create $outCdx" }
+    if (-not (Test-Path -LiteralPath $outPng)) { throw "ChemDraw did not create ${outPng}: $pngError" }
+    if (-not (Test-Path -LiteralPath $outMol)) { throw "ChemDraw did not create verification molfile: ${molError}" }
 
     $result = [ordered]@{
         ok       = $true
         chemdraw = $exe
         acs      = $acs
         cdx      = $outCdx
-        cdxml    = $outCdxml
-        svg      = if (Test-Path $outSvg) { $outSvg } else { $null }
         png      = if (Test-Path $outPng) { $outPng } else { $null }
         mol      = if (Test-Path $outMol) { $outMol } else { $null }
         atoms    = $doc.Atoms.Count

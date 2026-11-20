@@ -2,19 +2,20 @@
 
 A DeepSeek Harness / Claude-style **agent skill** that turns a picture of a
 chemical structure into an editable **ChemDraw 22** document with the
-**ACS Document 1996** style applied, plus SVG/PNG exports.
+**ACS Document 1996** style applied, plus a PNG preview export. By default,
+outputs go to the current user's Desktop.
 
-Share the whole folder — it contains no keys, no absolute paths and no machine
+Share the whole folder �?it contains no keys, no absolute paths and no machine
 state. Each recipient runs the one-time setup once.
 
 ## What it does
 
 ```
-image ──(your vision model, or bundled DECIMER OCR)──▶ SMILES
-      ──RDKit 2D layout──▶ CDXML (ACS 1996 page/bond/font settings baked in)
-      ──ChemDraw COM automation──▶ apply "ACS Document 1996.cds"
-      ──▶ .cdx (editable) + .cdxml + .svg + .png, document left open in ChemDraw
-      ──round-trip MOL check──▶ verified: true/false
+image ──(your vision model, or bundled DECIMER OCR)──�?SMILES
+      ──RDKit 2D layout──�?CDXML (ACS 1996 page/bond/font settings baked in)
+      ──ChemDraw COM automation──�?apply "ACS Document 1996.cds"
+      ──�?.cdx (editable) + .png preview, document left open in ChemDraw
+      ──round-trip MOL check──�?verified: true/false
 ```
 
 ## Requirements
@@ -23,7 +24,7 @@ image ──(your vision model, or bundled DECIMER OCR)──▶ SMILES
 |---|---|
 | Windows | COM automation of ChemDraw |
 | ChemDraw 22.x (2020+) | Installed **and activated**. The installer ships `ACS Document 1996.cds`, which the pipeline applies. |
-| Python 3.10 – 3.12 | `setup.ps1` creates a private venv; nothing is installed globally. |
+| Python 3.10 �?3.12 | `setup.ps1` creates a private venv; nothing is installed globally. |
 | Internet (first run only) | pip packages; DECIMER model weights (~285 MB) if `-WithOcr` is used. |
 
 ## Install
@@ -69,7 +70,8 @@ powershell -File scripts\draw.ps1 -Mol .\ligand.mol -Name ligand
 ```
 
 Output JSON contains `verified` (round-trip chemistry check), `formula`, `mw`,
-ChemDraw `warnings`, and the paths of `.cdx`, `.cdxml`, `.svg`, `.png`.
+ChemDraw `warnings`, and the paths of the `.cdx` and `.png` outputs. By default,
+files are written to the current user's Desktop.
 
 ChemDraw is left open with the drawing so it can be edited further; pass
 `-Close` to quit it.
@@ -88,5 +90,5 @@ ChemDraw is left open with the drawing so it can be edited further; pass
 ## Verified on
 
 ChemDraw 22.0.0.22 (ChemOffice Suite 2022), Windows 11, Python 3.12,
-RDKit 2026.09.2, DECIMER 2.8.1 — aspirin, caffeine, ibuprofen, paclitaxel,
+RDKit 2026.09.2, DECIMER 2.8.1 �?aspirin, caffeine, ibuprofen, paclitaxel,
 pyrrole, methylammonium, (R)-butan-2-ol.

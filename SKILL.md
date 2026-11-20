@@ -1,6 +1,6 @@
 ---
 name: chemdraw-structure-from-image
-description: Redraws a chemical structure from an image (or from SMILES/molfile) in the locally installed ChemDraw 22 and saves an editable .cdx/.cdxml plus SVG/PNG with ACS Document 1996 page, bond and font settings. Use when the user provides a structure picture, screenshot or journal figure and asks for it in ChemDraw, wants a .cdx file, or needs an ACS 1996 submission-quality structure drawing.
+description: Redraws a chemical structure from an image (or from SMILES/molfile) in the locally installed ChemDraw 22 and saves an editable .cdx plus PNG preview with ACS Document 1996 page, bond and font settings. Use when the user provides a structure picture, screenshot or journal figure and asks for it in ChemDraw, wants a .cdx file, or needs an ACS 1996 submission-quality structure drawing.
 ---
 
 # ChemDraw structure from image
@@ -42,9 +42,11 @@ powershell -ExecutionPolicy Bypass -File scripts/draw.ps1 -Image latest -Name 3a
 powershell -ExecutionPolicy Bypass -File scripts/draw.ps1 -Mol .\ligand.mol -Name ligand
 ```
 
-Output JSON: `smiles`, `chemdraw_smiles`, `verified`, `formula`, `mw`,
-`net_charge`, `fragments`, `atoms`, `bonds`, `bond_length`, `warnings`, plus the
-paths of `.cdx`, `.cdxml`, `.svg`, `.png`.
+By default, output goes to the current user's Desktop. The only user deliverables
+are the editable `.cdx` original and `.png` preview. Output JSON includes
+`smiles`, `chemdraw_smiles`, `verified`, `formula`, `mw`, `net_charge`,
+`fragments`, `atoms`, `bonds`, `bond_length`, `warnings`, plus `cdx` and `png` paths.
+The internal round-trip MOL is deleted automatically.
 
 ## Workflow for an image
 
@@ -77,8 +79,7 @@ paths of `.cdx`, `.cdxml`, `.svg`, `.png`.
    - `fragments` > 1 means salts/counter-ions were picked up; usually not wanted.
 4. **Show** the exported `.png` and the open ChemDraw window to the user for
    confirmation; iterate if the drawing is wrong.
-5. **Deliver** `.cdx` (editable), `.cdxml`, `.svg` (vector, use for manuscripts)
-   and `.png` (high-resolution preview).
+5. **Deliver** only `.cdx` (editable ChemDraw original) and `.png` preview.
 
 ## R-groups and generic labels
 
@@ -106,9 +107,10 @@ checks the labels ChemDraw wrote instead of the SMILES.
 | Atom label font/size | Arial 10 pt |
 | Caption font/size | Arial 10 pt |
 
-The CDXML already carries these attributes; `run-chemdraw.ps1` additionally
-applies the genuine `ACS Document 1996.cds` from the ChemDraw installation, so
-the result matches `File ▸ Apply Document Settings from ▸ ACS Document 1996`.
+The CDXML already carries these attributes; `run-chemdraw.ps1` applies the genuine
+`ACS Document 1996.cds` from the ChemDraw installation. Final user files are only
+`.cdx` and `.png`, written to the Desktop by default. Existing same-name outputs
+are never overwritten.
 
 ## Rules
 
@@ -119,6 +121,9 @@ the result matches `File ▸ Apply Document Settings from ▸ ACS Document 1996`
 - One structure per drawing; split grids of compounds into separate runs.
 - If the structure is too large it is scaled to fit and `bond_length` drops below
   14.4 — tell the user (ACS style expects 14.4 pt).
+- Never claim OCR is chemically correct from `verified` alone: `verified` proves
+  only that ChemDraw round-trips the generated SMILES. Compare `formula`, charge,
+  fragments, stereo and the PNG against the source image.
 
 ## Files
 

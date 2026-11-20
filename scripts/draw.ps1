@@ -42,9 +42,10 @@ param(
     [Parameter(ParameterSetName = 'Image', Mandatory = $true)][string]$Image,
     [Parameter(ParameterSetName = 'Smiles', Mandatory = $true)][string]$Smiles,
     [Parameter(ParameterSetName = 'Mol', Mandatory = $true)][string]$Mol,
-    [string]$Name = 'structure',
-    [string]$OutDir = '.',
+    [string]$Name,
+    [string]$OutDir,
     [string]$Title,
+    [double]$BondLength = 14.4,
     [string]$Labels,
     [switch]$CoordGen,
     [switch]$Close,
@@ -65,9 +66,15 @@ $py = $envReport.python
 if (-not $py) { throw 'No Python with RDKit found. Run scripts/setup.ps1 first.' }
 if (-not $envReport.rdkit) { throw "RDKit missing for $py. Run scripts/setup.ps1 first." }
 
+if (-not $OutDir) { $OutDir = [Environment]::GetFolderPath('Desktop') }
+if (-not $Name) { $Name = 'ChemDraw-' + (Get-Date -Format 'yyyyMMdd-HHmmss') }
 $OutDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
 if (-not (Test-Path -LiteralPath $OutDir)) { New-Item -ItemType Directory -Force -Path $OutDir | Out-Null }
 $cdxml = Join-Path $OutDir ($Name + '.cdxml')
+# Never overwrite an existing user deliverable by accident.
+foreach($existing in @((Join-Path $OutDir ($Name + '.cdx')), (Join-Path $OutDir ($Name + '.png')))) {
+    if (Test-Path -LiteralPath $existing) { throw "Output already exists: $existing. Choose another -Name or -OutDir." }
+}
 
 $recognised = $null
 if ($PSCmdlet.ParameterSetName -eq 'Image') {
@@ -97,6 +104,8 @@ if ($PSCmdlet.ParameterSetName -eq 'Mol') { $genArgs += @('--mol', (Resolve-Path
 else { $genArgs += @('--smiles', $Smiles) }
 if ($Title) { $genArgs += @('--title', $Title) }
 if ($Labels) { $genArgs += @('--labels', $Labels) }
+if ($BondLength -ne 14.4) { $genArgs += @('--bond-length', $BondLength.ToString([Globalization.CultureInfo]::InvariantCulture)) }
+if ($PSCmdlet.ParameterSetName -eq 'Mol') { $genArgs += '--preserve-coordinates' }
 if ($CoordGen) { $genArgs += '--coordgen' }
 
 $drawn = Invoke-Json $py $genArgs
@@ -108,9 +117,10 @@ if (-not $drawn.ok) {
 $runArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $scripts 'run-chemdraw.ps1'),
     '-Cdxml', $cdxml, '-OutDir', $OutDir)
 if ($Close) { $runArgs += '-Close' }
-$built = & powershell.exe @runArgs 2>&1 | Out-String
+$builtLines = & powershell.exe @runArgs 2>&1
+$built = ($builtLines | Where-Object { $_ -match '^\s*\{' } | Select-Object -Last 1)
 $builtJson = $null
-try { $builtJson = $built.Trim() | ConvertFrom-Json } catch { $builtJson = [pscustomobject]@{ ok = $false; error = $built } }
+try { $builtJson = ($built | Out-String).Trim() | ConvertFrom-Json } catch { $builtJson = [pscustomobject]@{ ok = $false; error = (($builtLines | Out-String).Trim()) } }
 
 # Round-trip check: let ChemDraw write a MOL file and compare it with the input
 # structure, so silent chemical errors (lost aromaticity, wrong charge) fail loudly.
@@ -135,13 +145,22 @@ $result = [ordered]@{
     net_charge = $drawn.net_charge
     fragments  = $drawn.fragments
     recognised = if ($recognised) { $recognised.smiles } else { $null }
+    recognition_raw = if ($recognised) { $recognised.raw_smiles } else { $null }
+    recognition_warnings = if ($recognised) { $recognised.warnings } else { $null }
     engine     = if ($recognised) { $recognised.engine } else { $null }
     cdx        = $builtJson.cdx
-    cdxml      = $builtJson.cdxml
-    svg        = $builtJson.svg
     png        = $builtJson.png
     warnings   = $builtJson.warnings
     error      = $builtJson.error
 }
+# The MOL is an internal verification artifact, never a user deliverable.
+if ($builtJson.mol -and (Test-Path -LiteralPath $builtJson.mol)) {
+    Remove-Item -LiteralPath $builtJson.mol -Force -ErrorAction SilentlyContinue
+}
+if (Test-Path -LiteralPath $cdxml) {
+    Remove-Item -LiteralPath $cdxml -Force -ErrorAction SilentlyContinue
+}
+if ($verified -and -not $verified.match) { $result.ok = $false; $result.error = 'Round-trip verification failed; drawing was not accepted.' }
+if ($result.ok -and $result.verified -eq $false) { $result.ok = $false; if (-not $result.error) { $result.error = 'Round-trip verification failed; drawing was not accepted.' } }
 $result | ConvertTo-Json -Compress
 if (-not $result.ok) { exit 1 }

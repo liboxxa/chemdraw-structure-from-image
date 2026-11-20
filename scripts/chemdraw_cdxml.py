@@ -121,8 +121,12 @@ def load_molecule(args):
     return mol
 
 
-def layout(mol, use_coordgen):
+def layout(mol, use_coordgen, preserve=False):
     from rdkit.Chem import AllChem
+    # A molfile may contain deliberately chosen coordinates and stereo bond
+    # directions. Preserve them unless the caller explicitly requests relayout.
+    if preserve and mol.GetNumConformers() > 0 and not use_coordgen:
+        return mol
     mol = AllChem.AddHs(mol, addCoords=False)
     ok = False
     if use_coordgen:
@@ -134,8 +138,7 @@ def layout(mol, use_coordgen):
             ok = False
     if not ok:
         AllChem.Compute2DCoords(mol)
-    mol = AllChem.RemoveHs(mol)
-    return mol
+    return AllChem.RemoveHs(mol)
 
 
 def median_bond_length(mol):
@@ -160,7 +163,8 @@ def build_cdxml(mol, name, title=None, bond_length=ACS["BondLength"], fit=True, 
     ys = [conf.GetAtomPosition(i).y for i in range(mol.GetNumAtoms())]
     cx, cy = (min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0
 
-    scale = bond_length / median_bond_length(mol)
+    original_bond = median_bond_length(mol)
+    scale = bond_length / original_bond
     avail_w = PAGE_W - 2 * MARGIN - 30
     avail_h = PAGE_H - 2 * MARGIN - 60
     span_x = (max(xs) - min(xs)) or 1e-6
@@ -180,31 +184,36 @@ def build_cdxml(mol, name, title=None, bond_length=ACS["BondLength"], fit=True, 
     xmax = max(c[0] for c in coords) if coords else tx
     ymax = max(c[1] for c in coords) if coords else ty
 
-    # wedge/hash information for stereocentres
-    Chem.AssignStereochemistry(mol, cleanIt=True, force=True)
     # ChemDraw draws aromatic rings in ACS style as alternating single/double
     # bonds, so emit a Kekule structure instead of "1.5" aromatic bonds.
     try:
         Chem.Kekulize(mol, clearAromaticFlags=True)
     except Exception:
         pass
-    Chem.WedgeMolBonds(mol, conf)
+
+    # WedgeMolBonds must see the *screen* coordinates. Running it on RDKit's
+    # y-up coordinates and then reflecting the drawing reverses R/S visually.
+    # Put the transformed (y-down) coordinates in a temporary conformer first.
+    Chem.AssignStereochemistry(mol, cleanIt=True, force=True)
+    screen_conf = mol.GetConformer()
+    for i, (x, y) in enumerate(coords):
+        screen_conf.SetAtomPosition(i, (x, y, 0.0))
+    Chem.WedgeMolBonds(mol, screen_conf)
     wedge = {}
     for b in mol.GetBonds():
         d = b.GetBondDir()
-        if d == Chem.BondDir.BEGINWEDGE:
-            wedge[b.GetIdx()] = "WedgeBegin"
-        elif d == Chem.BondDir.BEGINDASH:
+        # CDXML's wedge semantics are opposite after the y-axis reflection.
+        if d in (Chem.BondDir.BEGINWEDGE, Chem.BondDir.ENDUPRIGHT):
             wedge[b.GetIdx()] = "WedgedHashBegin"
+        elif d in (Chem.BondDir.BEGINDASH, Chem.BondDir.ENDDOWNRIGHT):
+            wedge[b.GetIdx()] = "WedgeBegin"
 
     parts = [HEADER.format(name=xml_escape(name), pw=int(PAGE_W), ph=int(PAGE_H), **ACS)]
 
-    # caption (optional)
+    # Object IDs must be unique across atoms, bonds, and captions. Allocate the
+    # caption only after atoms/bonds so it can never collide with atom id=2.
     next_id = 2
     caption_id = None
-    if title:
-        caption_id = next_id
-        next_id += 1
 
     atom_ids = []
     for i, atom in enumerate(mol.GetAtoms()):
@@ -268,7 +277,9 @@ def build_cdxml(mol, name, title=None, bond_length=ACS["BondLength"], fit=True, 
         parts.append(f'<b id="{next_id}" ' + " ".join(attrs) + "/>\n")
         next_id += 1
 
-    if caption_id is not None:
+    if title:
+        caption_id = next_id
+        next_id += 1
         ty_caption = min(ymax + 30.0, PAGE_H - MARGIN - 12)
         parts.append(
             f'<t id="{caption_id}" p="{(xmin + xmax) / 2.0:.1f} {ty_caption:.1f}" '
@@ -277,7 +288,7 @@ def build_cdxml(mol, name, title=None, bond_length=ACS["BondLength"], fit=True, 
         )
 
     parts.append(FOOTER)
-    used_bond = round(scale * median_bond_length(mol), 2)
+    used_bond = round(scale * original_bond, 2)
     return "".join(parts), used_bond
 
 
@@ -299,18 +310,24 @@ def main():
     ap.add_argument("--coordgen", action="store_true",
                     help="use RDKit's CoordGen layout (nicer for fused rings)")
     ap.add_argument("--labels", help="comma separated labels for dummy atoms (e.g. R1,R2)")
+    ap.add_argument("--preserve-coordinates", action="store_true",
+                    help="keep coordinates from --mol instead of computing a new layout")
     args = ap.parse_args()
 
     from rdkit import Chem
     from rdkit.Chem import Descriptors
 
     mol = load_molecule(args)
-    mol = layout(mol, args.coordgen)
+    mol = layout(mol, args.coordgen, preserve=bool(args.mol and args.preserve_coordinates))
     smiles = Chem.MolToSmiles(mol)
 
+    label_values = args.labels.split(",") if args.labels else None
+    dummy_count = sum(1 for a in mol.GetAtoms() if a.GetAtomicNum() == 0)
+    if label_values is not None and len([x for x in label_values if x.strip()]) != dummy_count:
+        raise SystemExit(f"ERROR: --labels count must equal dummy atom count ({dummy_count})")
     xml, used_bond = build_cdxml(mol, name=args.out.split("\\")[-1].split("/")[-1],
                                  title=args.title, bond_length=args.bond_length,
-                                 labels=(args.labels.split(",") if args.labels else None))
+                                 labels=label_values)
     with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(xml)
 
