@@ -39,7 +39,8 @@ class Regressions(unittest.TestCase):
         mol=layout(Chem.MolFromSmiles('COCC(=O)O'),False)
         original=Chem.Mol(mol)
         conf=original.GetConformer()
-        graph={'atoms':[{'x':conf.GetAtomPosition(i).x,'y':-conf.GetAtomPosition(i).y} for i in range(6)]}
+        graph={'atoms':[{'x':conf.GetAtomPosition(i).x,'y':-conf.GetAtomPosition(i).y} for i in range(6)],
+               'bonds':[{'begin':b.GetBeginAtomIdx(),'end':b.GetEndAtomIdx()} for b in original.GetBonds()]}
         x,y=graph['atoms'][1]['x'],graph['atoms'][1]['y']
         group={'anchor':1,'atoms':[0,1],'label':'OCH3','display_text':'OCH3','label_box':[x-1,y-1,x+1,y+1]}
         xml,_=build_cdxml(mol,'register')
@@ -59,8 +60,12 @@ class Regressions(unittest.TestCase):
         updated=ET.fromstring(registered)
         moved=next(n for n in updated.iter('n') if n.get('NodeType')=='Fragment')
         new=tuple(map(float,moved.get('p').split()))
-        self.assertAlmostEqual(new[0],old[0]-2,places=3)
-        self.assertAlmostEqual(new[1],old[1]+3,places=3)
+        parent=tuple(map(float,atom_nodes[2].get('p').split()))
+        vx,vy=old[0]-parent[0],old[1]-parent[1]
+        amount=(-2*vx+3*vy)/(vx*vx+vy*vy)
+        self.assertAlmostEqual(new[0],old[0]+amount*vx,places=3)
+        self.assertAlmostEqual(new[1],old[1]+amount*vy,places=3)
+        self.assertTrue(report['connection_directions_preserved'])
         self.assertTrue(report['font_metrics_match'])
         original_positions={n.get('id'):n.get('p') for n in ET.fromstring(xml).iter('n') if n.get('NodeType')!='Fragment'}
         updated_positions={n.get('id'):n.get('p') for n in updated.iter('n') if n.get('NodeType')!='Fragment'}

@@ -91,6 +91,18 @@ def register_labels(xml, audit_xml, graph, presentation, png=None):
         target = [box[0]*scale+tx,box[1]*scale+ty,box[2]*scale+tx,box[3]*scale+ty]
         dx = (target[0]+target[2]-actual[0]-actual[2])/2
         dy = (target[1]+target[3]-actual[1]-actual[3])/2
+        proposed = [dx,dy]
+        selected=set(group['atoms'])
+        boundary=[b for b in graph['bonds'] if (b['begin'] in selected)!=(b['end'] in selected)]
+        if len(boundary)!=1:raise ValueError('Label registration requires one source connection')
+        other=next(i for i in (boundary[0]['begin'],boundary[0]['end']) if i not in selected)
+        parent=point(nodes[str(other+2)])
+        vx,vy=p[0]-parent[0],p[1]-parent[1]
+        length2=vx*vx+vy*vy
+        if length2<1e-8:raise ValueError('Zero-length source label connection')
+        amount=(dx*vx+dy*vy)/length2
+        dx,dy=amount*vx,amount*vy
+        if amount<=-1:raise ValueError('Registration would reverse the source connection')
         node.set('p',f'{p[0]+dx:.4f} {p[1]+dy:.4f}')
         text = node.find('t')
         if text is not None:
@@ -99,10 +111,13 @@ def register_labels(xml, audit_xml, graph, presentation, png=None):
             text.attrib.pop('BoundingBox',None)
         ratios = [(actual[2]-actual[0])/(target[2]-target[0]),(actual[3]-actual[1])/(target[3]-target[1])]
         adjustments.append({'anchor':group['anchor'],'source_box':box,'delta_pt':[dx,dy],
+                            'proposed_delta_pt':proposed,'perpendicular_residual_pt':[proposed[0]-dx,proposed[1]-dy],
                             'target_box_pt':target,'width_ratio':ratios[0],'height_ratio':ratios[1]})
     return '<?xml version="1.0" encoding="UTF-8"?>\n'+ET.tostring(root,encoding='unicode'), {
         'ok':True,'changed':True,'structural_nodes_moved':0,'adjustments':adjustments,
         'measurement':'rendered_png_ink' if frame else 'audit_text_bounds',
+        'connection_directions_preserved':True,
+        'position_metrics_match':all(math.hypot(*a['perpendicular_residual_pt'])/scale<=1 for a in adjustments),
         'font_metrics_match':all(abs(v-1)<=.15 for a in adjustments for v in (a['width_ratio'],a['height_ratio']))}
 
 

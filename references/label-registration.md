@@ -27,14 +27,18 @@ avoid a collision. Box fields are optional; old jobs without them are unchanged.
 3. Establish source-to-drawing scale from all traced atom coordinates.
 4. Measure rendered PNG ink inside the label's audited text box; PNG DPI
    metadata is not trusted because it may disagree with the export pixel size.
-5. Translate only the outer label fragment so its ink centre matches the
-   source box. Do not change backbone nodes, connectivity, wedges or nested chemistry.
+5. Project the required label translation onto its ORIGINAL connection line.
+   Move only along that line; never change a vertical line into a slanted line
+   or alter a branch angle to match a word centre. Do not change backbone nodes,
+   connectivity, wedges or nested chemistry. A residual perpendicular offset
+   must be diagnosed through source box/font/anchor measurements, not hidden.
 6. Save a separate `_registered` CDX/PNG/MOL/audit and verify chemistry again.
 
-The result reports per-label deltas, width/height ratios, and whether font metrics
+The result reports per-label deltas, perpendicular residuals, width/height ratios, and whether font metrics
 match within 15%. Ratios are diagnostic tolerances for a blurred source, not an
 automatic visual acceptance threshold. A false `font_metrics_match` sets
-`needs_presentation_review`; measure the source boxes/font again instead of
+`needs_presentation_review`; a perpendicular residual over one source pixel
+also requires review. Measure the source boxes/font again instead of
 pretending the output is perfect. The saved registered PNG still needs full-view
 and local comparison, including the exact visible connection lines. KeepOpen
 applies only to the final registered candidate, never both passes.
