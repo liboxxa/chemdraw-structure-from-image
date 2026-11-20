@@ -129,5 +129,4 @@ the result matches `File ▸ Apply Document Settings from ▸ ACS Document 1996`
 - `scripts/find-attachment.ps1` — resolve the newest chat-pasted/attached image
 - `scripts/recognize.py` — optional DECIMER image → SMILES
 - `scripts/setup.ps1` — venv creation and `-Check` diagnostics
-- `scripts/sync.ps1` — publish edits to the GitHub repository (run after every change)
 - `REFERENCE.md` — CDXML internals, stereo, troubleshooting, limitations

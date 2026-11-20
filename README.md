@@ -74,22 +74,6 @@ ChemDraw `warnings`, and the paths of `.cdx`, `.cdxml`, `.svg`, `.png`.
 ChemDraw is left open with the drawing so it can be edited further; pass
 `-Close` to quit it.
 
-## Maintaining / publishing this skill
-
-This folder is the author's working copy; the published repository is
-<https://github.com/liboxxa/chemdraw-structure-from-image>. **After changing any
-file, publish it immediately:**
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\sync.ps1 -Message "feat: ..."
-powershell -ExecutionPolicy Bypass -File scripts\sync.ps1 -Check   # dry run
-```
-
-`sync.ps1` mirrors this folder into the local clone
-(`C:\Users\xx\Documents\deepseek-harness\default-workspace\repo-chemdraw`, override
-with `-RepoPath` or `%CHEM_DRAW_SKILL_REPO%`), commits and pushes to `main`.
-Never leave local edits unpublished.
-
 ## Notes for recipients
 
 - If `New-Object -ComObject ChemDraw.Application` hangs, ChemDraw is showing its
