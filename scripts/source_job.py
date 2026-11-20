@@ -44,7 +44,8 @@ def main():
     im = Image.open(source)
     im.resize((im.width * 3, im.height * 3)).save(out / 'source-3x.png')
     data = {'source': {'sha256': sha256(source), 'width': im.width, 'height': im.height,
-                       'coordinate_frame': 'original pixels, x right/y down'},
+                       'coordinate_frame': 'original pixels, x right/y down',
+                       'style': {'label_font_size_px': None}},
             'atoms': [], 'bonds': [], 'display_groups': [],
             'uncertainties': ['Trace every source atom and bond before export']}
     graph.write_text(json.dumps(data, indent=2), encoding='utf-8')

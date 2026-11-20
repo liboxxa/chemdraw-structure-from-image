@@ -9,6 +9,14 @@ Use original pixel coordinates: divide positions measured on the viewing aid
 by 3. Keep the generated `source.sha256`. Fill `atoms`, `bonds`, and any visible
 `display_groups`; remove `uncertainties` only after resolving them.
 
+Measure source typography as well. Set source.style.label_font_size_px using
+the font em height in ORIGINAL pixels: a capital glyph typically occupies about
+0.72 of the em. This is a starting estimate; compare the final glyph/bond ratio
+and refine the measurement if needed. It avoids forcing 10 pt lettering into a
+source whose lettering was much smaller relative to its bonds. Optional
+line_width_px and bold_width_px preserve measured source stroke proportions.
+Do not rotate or move the backbone just to compensate for incorrect label size.
+
 ```json
 {"source":{"sha256":"hash produced by prepare"},
  "atoms":[{"element":"C","x":20,"y":30,"label":"CH3"},

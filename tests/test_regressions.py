@@ -15,9 +15,22 @@ from trace_graph import trace
 from display_groups import collapse_groups
 from source_presentation import apply_source_presentation
 from source_job import sha256, validate_source
+from source_style import apply_source_style
 
 
 class Regressions(unittest.TestCase):
+    def test_source_font_proportions_are_opt_in(self):
+        xml = '<CDXML LabelSize="10"><page><n><t><s size="10">O</s></t></n></page></CDXML>'
+        unchanged, info = apply_source_style(xml, {}, .5)
+        self.assertEqual(unchanged, xml)
+        self.assertIsNone(info)
+        result, info = apply_source_style(xml, {'style':{'label_font_size_px':16}}, .5)
+        root = ET.fromstring(result)
+        self.assertEqual(float(root.get('LabelSize')),8)
+        self.assertEqual(float(next(root.iter('s')).get('size')),8)
+        with self.assertRaises(ValueError):
+            apply_source_style(xml, {'style':{'label_font_size_px':-2}}, .5)
+
     def test_source_job_rejects_wrong_image_and_empty_trace(self):
         with tempfile.TemporaryDirectory() as td:
             image = Path(td) / 'source.png'

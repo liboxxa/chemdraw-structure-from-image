@@ -146,6 +146,7 @@ if (-not $drawn.ok) {
 $runArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $scripts 'run-chemdraw.ps1'),
     '-Cdxml', $cdxml, '-OutDir', $OutDir)
 if ($Close) { $runArgs += '-Close' }
+if ($drawn.source_style) { $runArgs += '-NoAcs' }
 $builtLines = & powershell.exe @runArgs 2>&1
 $built = ($builtLines | Where-Object { $_ -match '^\s*\{' } | Select-Object -Last 1)
 $builtJson = $null
@@ -187,6 +188,7 @@ $result = [ordered]@{
     source_verified = $null
     layout_mode = if ($PSCmdlet.ParameterSetName -eq 'SourceGraph') { 'source_coordinates' } elseif ($PSCmdlet.ParameterSetName -eq 'Mol' -and -not $CoordGen) { 'mol_coordinates' } else { 'generated' }
     source_binding = $sourceBinding
+    source_style = $drawn.source_style
     audit_cdxml = $builtJson.audit_cdxml
     error      = $builtJson.error
 }

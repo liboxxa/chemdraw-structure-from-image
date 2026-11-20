@@ -46,6 +46,12 @@ matching HOOC/COOH acid label). It uses literal text and explicit subscript
 runs while retaining the same nested chemistry. Optional `justification` is
 Left or Right. These overrides are opt-in; existing formula-mode labels are
 unchanged. Always inspect the rendered result rather than just the XML string.
+When display_text is supplied without justification, the exporter chooses the
+attachment side from the external bond and freezes LabelDisplay automatically.
+A label to the left of its parent normally needs Right justification, so its
+text extends away from the parent. This is independent of letter order: use
+display_text CH3 for visible CH3 even on the left; do not substitute H3C to
+compensate for alignment. Override justification only when the source calls for it.
 Set justification on the fragment node via `LabelDisplay`: text-only
 `LabelAlignment` can be recalculated by ChemDraw for a single attachment.
 See the [ChemDraw CDXML specification](https://chemapps.stolaf.edu/iupac/cdx/sdk/properties/Node_LabelDisplay.htm).

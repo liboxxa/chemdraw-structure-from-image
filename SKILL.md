@@ -17,6 +17,8 @@ graph as the answer. Never add database stereochemistry to plain source bonds.
 <venv-python> scripts/source_job.py prepare input.jpg --outdir work/new-image
 # Edit source.graph.json: keep its source hash, trace THIS image's atoms/bonds
 # in ORIGINAL pixel coordinates, record labels and display_groups, resolve uncertainties.
+# Measure the original text/bond ratio too: source.style.label_font_size_px
+# is font em size in original pixels (roughly visible capital height / 0.72).
 powershell -NoProfile -File scripts/reproduce.ps1 -Image work/new-image/source.jpg -Graph work/new-image/source.graph.json -Name reproduced -OutDir work/new-image/output
 ```
 
@@ -63,6 +65,15 @@ Use the Python interpreter reported by setup.ps1, not an arbitrary system Python
 ## Output constraints
 
 Always build CDXML and export through locally activated ChemDraw COM. Apply ACS Document 1996 (14.4 pt bonds, Arial 10 pt labels); see [REFERENCE.md](REFERENCE.md) for installation and CDXML details. Never overwrite existing deliverables. Leave ChemDraw open unless `-Close` was requested. Default output directory is Desktop.
+
+For image reproduction, matching source proportions takes precedence over the
+default 10 pt label size unless the user explicitly requires strict ACS fonts.
+Set `source.style.label_font_size_px` to the source's measured font em size
+(not the 3x preview size). The exporter scales it uniformly with the backbone
+and prevents the ACS sheet from resetting it. This is an opt-in source style;
+ordinary SMILES/MOL and existing ACS fixtures remain unchanged. A large font
+relative to source bonds can hide CH3 connection lines even with zero chemical
+warnings. Correct the font ratio before moving atom coordinates to make room.
 
 `verified` refers only to the chemical MOL round-trip, including tetrahedral and alkene stereo. Missing verification fails closed. R-group label-only verification is unsupported and fails closed; matching label names cannot prove attachment positions or connectivity. Do not discard salts, charges, isotopes or unspecified stereochemistry simply to pass validation. Enhanced stereo and unsupported query structures require a different verified representation, not silent simplification.
 

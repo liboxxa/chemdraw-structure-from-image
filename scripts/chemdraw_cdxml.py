@@ -341,12 +341,15 @@ def main():
     mol = layout(mol, args.coordgen, preserve=bool(args.mol and args.preserve_coordinates))
     smiles = Chem.MolToSmiles(mol)
     chemistry = Chem.Mol(mol)
+    source_data = None
+    source_unit_bond = median_bond_length(mol)
     if args.source_graph:
         if not args.mol or not args.preserve_coordinates or args.coordgen:
             raise ValueError('--source-graph requires preserved MOL coordinates')
         from source_presentation import apply_source_presentation
         with open(args.source_graph, encoding='utf-8-sig') as fh:
-            apply_source_presentation(mol, json.load(fh))
+            source_data = json.load(fh)
+            apply_source_presentation(mol, source_data)
 
     label_values = args.labels.split(",") if args.labels else None
     dummy_count = sum(1 for a in mol.GetAtoms() if a.GetAtomicNum() == 0)
@@ -360,6 +363,10 @@ def main():
         from display_groups import collapse_groups
         with open(args.display_groups, encoding='utf-8-sig') as fh:
             xml = collapse_groups(xml, chemistry, json.load(fh).get('display_groups', []))
+    source_style = None
+    if source_data:
+        from source_style import apply_source_style
+        xml, source_style = apply_source_style(xml, source_data.get('source', {}), used_bond / source_unit_bond)
     with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(xml)
 
@@ -375,6 +382,7 @@ def main():
         "bond_length": used_bond,
         "net_charge": sum(a.GetFormalCharge() for a in mol.GetAtoms()),
         "fragments": len(Chem.GetMolFrags(mol)),
+        "source_style": source_style,
     }, ensure_ascii=False))
 
 

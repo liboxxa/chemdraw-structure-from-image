@@ -37,11 +37,16 @@ def collapse_groups(xml, mol, groups):
         outer = ET.Element('n', {'id': str(next_id), 'p': nodes[anchor].get('p'), 'NodeType': 'Fragment'})
         next_id += 1
         text_attrs = {'p': nodes[anchor].get('p'), 'LabelJustification': 'Right' if label == 'HOOC' else 'Left'}
-        if 'justification' in group:
-            if group['justification'] not in ('Left', 'Right'):
+        justification = group.get('justification')
+        if justification is None and 'display_text' in group:
+            other = next(i for i in (boundary[0].GetBeginAtomIdx(), boundary[0].GetEndAtomIdx()) if i not in selected)
+            conf = mol.GetConformer()
+            justification = 'Right' if conf.GetAtomPosition(other).x > conf.GetAtomPosition(anchor).x + 1e-6 else 'Left'
+        if justification is not None:
+            if justification not in ('Left', 'Right'):
                 raise ValueError('Invalid label justification')
-            text_attrs.update(LabelJustification=group['justification'], Justification=group['justification'], LabelAlignment=group['justification'])
-            outer.set('LabelDisplay', group['justification'])
+            text_attrs.update(LabelJustification=justification, Justification=justification, LabelAlignment=justification)
+            outer.set('LabelDisplay', justification)
         text = ET.SubElement(outer, 't', text_attrs)
         # Formula text is stored in attachment-first order. ChemDraw reverses
         # its display for right-aligned labels (COOH -> visible HOOC).
