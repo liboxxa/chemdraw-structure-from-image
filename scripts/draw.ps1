@@ -193,6 +193,15 @@ if ($builtJson.ok -and $builtJson.mol) {
     $verified = Invoke-Json $py $verifyArgs
 }
 
+$sourceReview = $null
+if ($sourceBinding -and $builtJson.ok) {
+    $reviewCdxml = if ($registration -and $registration.changed) { $registration.out } else { $cdxml }
+    $sourceReview = Invoke-Json $py @((Join-Path $scripts 'review_source.py'), '--source', (Resolve-Path -LiteralPath $SourceImage).Path,
+        '--graph', (Resolve-Path -LiteralPath $SourceGraph).Path, '--groups', (Resolve-Path -LiteralPath $DisplayGroups).Path,
+        '--cdxml', $reviewCdxml, '--audit', $builtJson.audit_cdxml, '--png', $builtJson.png,
+        '--outdir', (Join-Path $OutDir ($Name + '_source-review')))
+}
+
 $result = [ordered]@{
     ok         = [bool]($builtJson.ok -and $verified -and $verified.ok -and $verified.match)
     verified   = if ($verified) { [bool]$verified.match } else { $null }
@@ -222,7 +231,8 @@ $result = [ordered]@{
     source_binding = $sourceBinding
     source_style = $drawn.source_style
     label_registration = $registration
-    needs_presentation_review = [bool]($registration -and $registration.changed -and (-not $registration.font_metrics_match -or -not $registration.position_metrics_match))
+    source_review = $sourceReview
+    needs_presentation_review = [bool](($registration -and $registration.changed -and (-not $registration.font_metrics_match -or -not $registration.position_metrics_match)) -or ($sourceReview -and (-not $sourceReview.ok -or $sourceReview.measured_labels_within_tolerance -eq $false)))
     audit_cdxml = $builtJson.audit_cdxml
     document_closed = $builtJson.document_closed
     application_quit = $builtJson.application_quit

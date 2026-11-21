@@ -18,6 +18,7 @@ from source_presentation import apply_source_presentation
 from source_job import sha256, validate_source
 from source_style import apply_source_style
 from register_labels import register_labels, raster_frame, actual_ink_box
+from review_source import source_transform, measure_labels
 
 
 class Regressions(unittest.TestCase):
@@ -34,6 +35,21 @@ class Regressions(unittest.TestCase):
             self.assertAlmostEqual(measured[0],14,places=2)
             self.assertAlmostEqual(measured[1],25.2,places=2)
             self.assertLess(measured[2],23)
+            # Final-export review converts real ink, not the padded audit box,
+            # into the original source frame using all original atom nodes.
+            graph={'atoms':[{'x':0,'y':0},{'x':50,'y':0},{'x':0,'y':20}]}
+            root=ET.fromstring('<CDXML><page><n id="2" p="10 20"/><n id="4" p="10 40"/><n id="10" NodeType="Fragment" p="60 20"><fragment><n id="3" p="60 20"/></fragment></n></page></CDXML>')
+            node=ET.SubElement(audit.find('page/fragment'),'n',{'NodeType':'Fragment','p':'60 20'})
+            ET.SubElement(node,'t',{'BoundingBox':'12 23 23 30'})
+            groups={'display_groups':[{'anchor':1,'label':'CH3','label_box':[4,5,10,8]}]}
+            rows,transform=measure_labels(graph,groups,root,audit,frame)
+            self.assertEqual(transform,(1,10,20))
+            self.assertAlmostEqual(rows[0]['actual_source_box'][0],4,places=2)
+            self.assertAlmostEqual(rows[0]['actual_source_box'][1],5.2,places=2)
+            self.assertLess(rows[0]['max_edge_error_source_px'],1.1)
+            root.find('./page/n[@id="4"]').set('p','10 45')
+            with self.assertRaises(ValueError):
+                source_transform(graph,root)
 
     def test_source_label_registration_moves_only_the_outer_label(self):
         mol=layout(Chem.MolFromSmiles('COCC(=O)O'),False)
