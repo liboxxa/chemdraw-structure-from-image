@@ -20,6 +20,16 @@ ring line or another label. Keep chemistry atoms and backbone vertices where
 they were traced. Use the actual source image, not a target box invented to
 avoid a collision. Box fields are optional; old jobs without them are unchanged.
 
+Check the visible source connection before choosing justification. Left/Right
+align the word to opposite sides of the attachment point. If the source bond
+approaches above/below the word near its middle, use explicit
+`"justification":"Center"` with `display_text` to keep that literal word
+centred on the attachment. A side-aligned word on such a diagonal branch can
+leave a large perpendicular residual that moving along the bond cannot fix.
+Do not change justification solely to reduce a metric if the source shows a
+different attachment. This option preserves the chemical graph and leaves
+existing automatic Left/Right choices unchanged.
+
 `reproduce.ps1` automatically performs a second render for these groups:
 
 1. Save the initial CDX/PNG/audit and close its owned document.

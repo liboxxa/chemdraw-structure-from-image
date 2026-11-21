@@ -192,6 +192,21 @@ class Regressions(unittest.TestCase):
         with self.assertRaises(ValueError):
             collapse_groups(xml, original, [{'anchor':3,'atoms':[3,4,5],'label':'OCH3'}])
 
+    def test_explicit_centered_literal_label_preserves_chemistry(self):
+        mol=layout(Chem.MolFromSmiles('CC'),False)
+        xml,_=build_cdxml(mol,'centered')
+        group={'anchor':0,'atoms':[0],'label':'CH3','display_text':'CH3','justification':'Center'}
+        root=ET.fromstring(collapse_groups(xml,mol,[group]))
+        node=next(n for n in root.iter('n') if n.get('NodeType')=='Fragment')
+        self.assertEqual(node.get('LabelDisplay'),'Center')
+        self.assertEqual(node.find('t').get('LabelAlignment'),'Center')
+        self.assertEqual(''.join(s.text for s in node.find('t').findall('s')),'CH3')
+        self.assertEqual(len(node.findall('./fragment/n')),2)
+        self.assertEqual(len(root.find('page').findall('b')),1)
+        group['justification']='invalid'
+        with self.assertRaises(ValueError):
+            collapse_groups(xml,mol,[group])
+
     def test_external_stereo_bond_survives_condensing(self):
         mol = layout(Chem.MolFromSmiles('COCC(=O)O'), False)
         original = Chem.Mol(mol)

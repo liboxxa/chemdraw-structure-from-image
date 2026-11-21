@@ -43,7 +43,7 @@ def collapse_groups(xml, mol, groups):
             conf = mol.GetConformer()
             justification = 'Right' if conf.GetAtomPosition(other).x > conf.GetAtomPosition(anchor).x + 1e-6 else 'Left'
         if justification is not None:
-            if justification not in ('Left', 'Right'):
+            if justification not in ('Left', 'Right', 'Center'):
                 raise ValueError('Invalid label justification')
             text_attrs.update(LabelJustification=justification, Justification=justification, LabelAlignment=justification)
             outer.set('LabelDisplay', justification)
