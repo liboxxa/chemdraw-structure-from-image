@@ -44,7 +44,11 @@ If ChemDraw automatically reverses a label in a way the source does not,
 specify `display_text` (OCH3/H3CO for methoxy, CH3/H3C for methyl, or the
 matching HOOC/COOH acid label). It uses literal text and explicit subscript
 runs while retaining the same nested chemistry. Optional `justification` is
-Left or Right. These overrides are opt-in; existing formula-mode labels are
+Left, Right or Center. Choose Center with literal display_text when the source
+connection approaches the middle of the whole word from above/below; inspect
+the source connection rather than choosing by the word's left/right position
+alone. See [label-registration.md](label-registration.md) for measured alignment.
+These overrides are opt-in; existing formula-mode labels are
 unchanged. Always inspect the rendered result rather than just the XML string.
 When display_text is supplied without justification, the exporter chooses the
 attachment side from the external bond and freezes LabelDisplay automatically.
