@@ -15,6 +15,12 @@ the font em height in ORIGINAL pixels: a capital glyph typically occupies about
 and refine the measurement if needed. It avoids forcing 10 pt lettering into a
 source whose lettering was much smaller relative to its bonds. Optional
 line_width_px and bold_width_px preserve measured source stroke proportions.
+If the actual export leaves a visibly larger gap between labels and connecting
+bonds, measure that gap in the original and optionally set
+`source.style.margin_width_px`. This sets ChemDraw's label/bond margin under
+the same source scale (zero is allowed). The ordinary ACS margin stays unchanged
+when omitted. Reinspect every label/bond junction after changing this document
+setting; correct source spacing must not create ink overlaps elsewhere.
 Do not rotate or move the backbone just to compensate for incorrect label size.
 Check both text height AND width. If the source uses a condensed face, setting
 ordinary Arial from cap height alone can make words too wide. Set optional

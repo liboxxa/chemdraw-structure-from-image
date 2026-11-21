@@ -29,4 +29,9 @@ def apply_source_style(xml, source, scale):
             if not math.isfinite(value) or value <= 0:
                 raise ValueError('Invalid source stroke width')
             root.set(attr, str(round(value * scale, 3)))
+    if 'margin_width_px' in style:
+        value = style['margin_width_px']
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+            raise ValueError('source.style.margin_width_px must be a finite nonnegative width in ORIGINAL pixels')
+        root.set('MarginWidth', str(round(value * scale, 3)))
     return '<?xml version="1.0" encoding="UTF-8"?>\n'+ET.tostring(root,encoding='unicode'), {'label_size_pt':size, 'source_scale':scale, 'font_family':family or 'Arial'}

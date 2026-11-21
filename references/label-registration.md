@@ -57,6 +57,10 @@ atoms, permits chemical errors, hides bonds, or proves final visual acceptance.
 after constrained translation, not glyph-edge error or a measurement of the
 final re-render. Compare the actual registered PNG with the source at matching
 scale; verify visible connection lines and complete labels even inside tolerance.
+Measure both ends of visible connection lines as well as the word boxes. If
+the line direction and lettering fit but the line stops too far from the label,
+check `source.style.margin_width_px` before moving the backbone or shrinking
+all lettering. ChemDraw's default ACS margin can exceed the gap in the source.
 Font width/height ratios are separate diagnostics; a font mismatch is not by
 itself a failure if the actual differences meet the user's visual tolerance.
 Measure the source boxes/font again instead of

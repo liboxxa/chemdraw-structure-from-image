@@ -109,6 +109,17 @@ class Regressions(unittest.TestCase):
         self.assertEqual(ET.fromstring(result).find('./fonttable/font').get('name'),'Arial Narrow')
         self.assertEqual(info['font_family'],'Arial Narrow')
 
+    def test_source_label_margin_is_optional_and_scaled(self):
+        xml='<CDXML MarginWidth="1.6"><page/></CDXML>'
+        result,_=apply_source_style(xml,{'style':{'label_font_size_px':20}},.5)
+        self.assertEqual(ET.fromstring(result).get('MarginWidth'),'1.6')
+        for margin in (0,1.5):
+            result,_=apply_source_style(xml,{'style':{'label_font_size_px':20,'margin_width_px':margin}},.5)
+            self.assertEqual(float(ET.fromstring(result).get('MarginWidth')),margin*.5)
+        for invalid in (-1,True,float('nan'),float('inf'),'1'):
+            with self.assertRaises(ValueError):
+                apply_source_style(xml,{'style':{'label_font_size_px':20,'margin_width_px':invalid}},.5)
+
     def test_source_job_rejects_wrong_image_and_empty_trace(self):
         with tempfile.TemporaryDirectory() as td:
             image = Path(td) / 'source.png'
