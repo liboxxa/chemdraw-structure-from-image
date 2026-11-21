@@ -1,0 +1,30 @@
+if ($exportStaging) {
+    try {
+    $suffixes = @('.cdx','.png','_roundtrip.mol','_audit.cdxml')
+    foreach ($suffix in $suffixes) {
+        $stagedFile = Join-Path $exportStaging ('structure' + $suffix)
+        $targetFile = Join-Path $originalOutput ($originalBase + $suffix)
+        if ([IO.File]::Exists($stagedFile)) { [IO.File]::Copy($stagedFile,$targetFile,$false) }
+    }
+    $result.cdx = Join-Path $originalOutput ($originalBase + '.cdx')
+    $result.png = Join-Path $originalOutput ($originalBase + '.png')
+    $result.mol = Join-Path $originalOutput ($originalBase + '_roundtrip.mol')
+    $result.audit_cdxml = Join-Path $originalOutput ($originalBase + '_audit.cdxml')
+    } finally {
+    # Delete only the known private staging files, without recursive deletion.
+    foreach ($leaf in @('source.cdxml','structure.cdx','structure.png','structure_roundtrip.mol','structure_audit.cdxml')) {
+        $stagedFile = [IO.Path]::GetFullPath((Join-Path $exportStaging $leaf))
+        if (-not $stagedFile.StartsWith($exportStaging + '\',[StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid cleanup path' }
+        if ([IO.File]::Exists($stagedFile)) { [IO.File]::Delete($stagedFile) }
+    }
+    [IO.Directory]::Delete($exportStaging,$false)
+    }
+    $src = $originalSource
+    $OutDir = $originalOutput
+    $base = $originalBase
+    $result.unicode_export_staging_used = $true
+    $result.temporary_export_data_removed = $true
+} else {
+    $result.unicode_export_staging_used = $false
+    $result.temporary_export_data_removed = $true
+}

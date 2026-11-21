@@ -1,0 +1,46 @@
+def main():
+    parser=argparse.ArgumentParser(description='Build source-preserving or explicit SMILES/MOL CDXML, without package dependencies.')
+    inputs=parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument('--smiles')
+    inputs.add_argument('--mol')
+    parser.add_argument('--image')
+    parser.add_argument('--graph')
+    parser.add_argument('--out',required=True)
+    parser.add_argument('--layout-mol',required=True)
+    parser.add_argument('--report',required=True)
+    parser.add_argument('--title')
+    parser.add_argument('--labels')
+    parser.add_argument('--coordgen',action='store_true')
+    parser.add_argument('--bond-length',type=float,default=14.4)
+    args=parser.parse_args()
+    fresh(args.out,args.layout_mol,args.report)
+    data=None
+    binding=None
+    if bool(args.image)!=bool(args.graph):raise ValueError('Image reproduction requires both --image and --graph')
+    if args.graph:
+        if not args.mol or args.coordgen:raise ValueError('Image reproduction requires traced MOL and preserved coordinates')
+        data=read_json(args.graph)
+        if data.get('source',{}).get('sha256')!=sha256(args.image) or not data.get('atoms') or not data.get('bonds') or data.get('uncertainties'):
+            raise ValueError('Source graph is unbound, empty or unresolved')
+        binding={'image_sha256':sha256(args.image),'graph_sha256':sha256(args.graph),**skill_fingerprint()}
+    from rdkit import Chem
+    from rdkit.Chem import Descriptors
+    mol=layout(load_molecule(args),args.coordgen,preserve=bool(args.mol and not args.coordgen))
+    unit=median_bond_length(mol)
+    chemistry=Chem.Mol(mol)
+    if data:apply_source_presentation(mol,data)
+    values=args.labels.split(',') if args.labels else None
+    dummy_count=sum(a.GetAtomicNum()==0 for a in mol.GetAtoms())
+    if values is not None and len([v for v in values if v.strip()])!=dummy_count:raise ValueError('R-group label count mismatch')
+    xml,used=build_cdxml(mol,Path(args.out).name,title=args.title,bond_length=args.bond_length,
+                         labels=values,preserve_wedges=bool(args.mol and not args.coordgen))
+    Path(args.out).write_text(xml,encoding='utf-8',newline='\n')
+    Path(args.layout_mol).write_text(Chem.MolToMolBlock(chemistry),encoding='utf-8',newline='\n')
+    result={'ok':True,'cdxml':str(Path(args.out).resolve()),'cdxml_sha256':sha256(args.out),
+            'layout_mol':str(Path(args.layout_mol).resolve()),'layout_mol_sha256':sha256(args.layout_mol),
+            'smiles':Chem.MolToSmiles(mol),'formula':formula(mol),'mw':round(Descriptors.MolWt(mol),2),
+            'atoms':mol.GetNumAtoms(),'bonds':mol.GetNumBonds(),'source_scale':used/unit,
+            'source_binding':binding,'layout_mode':'source_coordinates' if data else ('generated' if args.smiles or args.coordgen else 'mol_coordinates'),
+            **skill_fingerprint()}
+    save_json(args.report,result)
+    print(json.dumps(result))

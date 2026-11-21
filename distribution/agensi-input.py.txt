@@ -1,0 +1,19 @@
+def main():
+    if len(sys.argv)>1 and sys.argv[1] in ('prepare','check'):
+        return source_job_main()
+    parser=argparse.ArgumentParser(description='Trace an audited image-bound graph. For image preparation use: prepare IMAGE --outdir FRESH_DIR')
+    parser.add_argument('command',choices=['trace'])
+    parser.add_argument('--image',required=True)
+    parser.add_argument('--graph',required=True)
+    parser.add_argument('--out',required=True)
+    parser.add_argument('--report',required=True)
+    args=parser.parse_args()
+    fresh(args.out,args.report)
+    binding=validate_source(args.image,args.graph)
+    mol=trace(read_json(args.graph))
+    from rdkit import Chem
+    Path(args.out).write_text(Chem.MolToMolBlock(mol),encoding='utf-8',newline='\n')
+    result={'ok':True,'mol':str(Path(args.out).resolve()),'mol_sha256':sha256(args.out),
+            'smiles':Chem.MolToSmiles(mol),'source_binding':binding}
+    save_json(args.report,result)
+    print(json.dumps(result))

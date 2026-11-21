@@ -1,0 +1,33 @@
+def main():
+    parser=argparse.ArgumentParser(description='Preserve condensed notation and measured source styling.')
+    parser.add_argument('--generation',required=True)
+    parser.add_argument('--graph')
+    parser.add_argument('--groups')
+    parser.add_argument('--out',required=True)
+    parser.add_argument('--report',required=True)
+    args=parser.parse_args()
+    fresh(args.out,args.report)
+    generated=read_json(args.generation)
+    if not generated.get('ok'):raise ValueError('Generation stage did not pass')
+    if sha256(generated['cdxml'])!=generated['cdxml_sha256'] or sha256(generated['layout_mol'])!=generated['layout_mol_sha256']:
+        raise ValueError('Generation artifacts have changed')
+    graph=read_json(args.graph) if args.graph else None
+    if generated['layout_mode']=='source_coordinates':
+        if not graph or sha256(args.graph)!=generated['source_binding']['graph_sha256']:raise ValueError('Use the same source graph as generation')
+    group_path=args.groups or args.graph
+    groups=read_json(group_path).get('display_groups',[]) if group_path else []
+    xml=Path(generated['cdxml']).read_text(encoding='utf-8-sig')
+    if groups:
+        from rdkit import Chem
+        mol=Chem.MolFromMolBlock(Path(generated['layout_mol']).read_text(encoding='utf-8-sig'),removeHs=False)
+        if mol is None:raise ValueError('Layout MOL could not be read')
+        xml=collapse_groups(xml,mol,groups)
+    style=None
+    if graph:xml,style=apply_source_style(xml,graph.get('source',{}),generated['source_scale'])
+    Path(args.out).write_text(xml,encoding='utf-8',newline='\n')
+    result={'ok':True,'cdxml':str(Path(args.out).resolve()),'cdxml_sha256':sha256(args.out),
+            'generation_sha256':sha256(args.generation),'source_style':style,
+            'groups_sha256':sha256(group_path) if group_path else None,
+            'has_label_boxes':any('label_box' in g for g in groups),**skill_fingerprint()}
+    save_json(args.report,result)
+    print(json.dumps(result))

@@ -1,102 +1,50 @@
-# chemdraw-structure-from-image
+# ChemDraw Structure from Image
 
-A DeepSeek Harness / Claude-style **agent skill** that turns a picture of a
-chemical structure into an editable **ChemDraw 22** document with the
-**ACS Document 1996** style applied, plus a PNG preview export. By default,
-outputs go to the current user's Desktop.
+Reconstruct chemical structure images as editable ChemDraw CDX and PNG with source-coordinate tracing, literal condensed labels, chemical round-trip checks, and an aligned source/result review.
 
-Share the whole folder �?it contains no keys, no absolute paths and no machine
-state. Each recipient runs the one-time setup once.
+## Two delivery editions
 
-## Current validation behavior
+- **Installed local edition:** use the root SKILL.md and scripts together in one skill folder.
+- **Agensi edition:** use the separately built ZIP. Its root SKILL.md routes independent scripts executed unchanged from temporary files. Scripts exchange only user/job data, never import neighbouring package files, and are removed after use. No private GitHub access or permanent skill-code installation is required.
 
-Image input returns an OCR candidate (needs_image_review) without exporting.
-Review the image, then use -Smiles or the source-coordinate -Mol workflow.
-See SKILL.md and references/tracing.md. Missing verification and R-group
-label-only checks fail closed.
+Both editions use the same core chemistry, CDXML, label, and review functions. Agensi scripts are composed from their Python ASTs as readable code, not an encoded runtime payload. Each generated Python stage stays under 20,000 bytes.
 
-## What it does
+## Local setup and use
 
-```
-image ──(your vision model, or bundled DECIMER OCR)──�?SMILES
-      ──RDKit 2D layout──�?CDXML (ACS 1996 page/bond/font settings baked in)
-      ──ChemDraw COM automation──�?apply "ACS Document 1996.cds"
-      ──�?.cdx (editable) + .png preview, owned document closed after export
-      ──round-trip MOL check──�?verified: true/false
-```
-
-## Requirements
-
-| Component | Notes |
-|---|---|
-| Windows | COM automation of ChemDraw |
-| ChemDraw 22.x (2020+) | Installed **and activated**. The installer ships `ACS Document 1996.cds`, which the pipeline applies. |
-| Python 3.10 �?3.12 | `setup.ps1` creates a private venv; nothing is installed globally. |
-| Internet (first run only) | pip packages; DECIMER model weights (~285 MB) if `-WithOcr` is used. |
-
-## Install
-
-1. Copy this folder into your skills directory, e.g.
-   `%USERPROFILE%\.agents\skills\chemdraw-structure-from-image`
-   (or `~/.claude/skills/...` / `~/.codex/skills/...` depending on the harness).
-2. Run once:
+Requires Windows, an installed and activated ChemDraw 22 installation, Python (3.12 recommended), and an image-capable agent with local shell/file access.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
-# add -WithOcr if your model cannot see images and you want offline OCR
-powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -WithOcr
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1
+powershell -NoProfile -File scripts/setup.ps1 -Check
 ```
 
-3. Check:
+For an image, follow SKILL.md: prepare an image-bound graph, inspect/trace the actual image, then run reproduce.ps1. Do not substitute a named compound's SMILES or automatic layout for an image task. Explicit SMILES/MOL inputs have a separate drawing mode.
+
+Chemical `verified` means the ChemDraw MOL round-trip matches the transcribed chemistry. It does not establish source recognition. Inspect the actual full-source/PNG comparison, ordinary atom labels, wedges, all word orders, and visible bond ends. Report unreadable source features rather than guessing.
+
+Exported documents close by default. Keep at most one actively inspected final document open with KeepOpen. Other or unsaved user documents are outside the cleanup scope.
+
+## Build the Agensi edition
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -Check
-# {"chemdraw":"...ChemDraw.exe","acs":"...ACS Document 1996.cds","python":"...","rdkit":"2026.09.2","decimer":"yes","ok":true}
+python scripts/build_agensi.py --outdir EMPTY_BUILD_DIRECTORY --revision SOURCE_REVISION
 ```
 
-## Use
+The build emits a separate ZIP with exactly one root SKILL.md, independent temporary scripts, reference text, and a build manifest. No Python venv, ChemDraw binaries, personal test outputs, or repository credentials are included. Source-folder CLI examples are removed from its reference guides.
 
-From the agent (preferred): ask *"redraw this structure in ChemDraw with ACS
-1996 settings"* and provide an image or a SMILES. The skill walks through
-recognition, drawing, verification and delivery.
+The generated setup stage installs RDKit/Pillow into the user's own venv. All other generated stages need only their declared input data and installed third-party libraries. They do not fetch code from GitHub.
 
-From a terminal:
+A locally validated delivery contract is not the same as a live Agensi MCP test: Agensi serves only approved live listings. State that distinction accurately in validation reports.
+
+## Checks
 
 ```powershell
-# SMILES
-powershell -File scripts\draw.ps1 -Smiles "CC(=O)Oc1ccccc1C(=O)O" -Name aspirin -OutDir .\out
-
-# image (vision model not needed if DECIMER is installed)
-powershell -File scripts\draw.ps1 -Image .\figure3a.png -Name 3a -OutDir .\out -Title "3a"
-
-# image the user pasted / attached in the chat (no file path needed)
-powershell -File scripts\draw.ps1 -Image latest -Name 3a -OutDir .\out
-
-# molfile with 2D coordinates
-powershell -File scripts\draw.ps1 -Mol .\ligand.mol -Name ligand
+python tests/test_regressions.py
+python tests/test_agensi_distribution.py
+# Explicit integration check; opens local ChemDraw and closes its owned documents:
+python tests/validate_agensi_windows.py --package GENERATED_DIRECTORY --outdir FRESH_OUTPUT --image IMAGE --graph REVIEWED_GRAPH --groups DISPLAY_GROUPS
 ```
 
-Output JSON contains `verified` (round-trip chemistry check), `formula`, `mw`,
-ChemDraw `warnings`, and the paths of the `.cdx` and `.png` outputs. By default,
-files are written to the current user's Desktop.
+The platform contract tests execute a single script in an isolated temporary directory and compare its CDXML with the installed core, including visible H, redundant wedges and condensed labels. They also exercise source binding, no-relayout and artifact-provenance rejection.
 
-Exported test documents close automatically. Pass `-KeepOpen` only for a final
-result you are actively inspecting or editing. Other and unsaved documents are
-never bulk-closed.
-
-## Notes for recipients
-
-- If `New-Object -ComObject ChemDraw.Application` hangs, ChemDraw is showing its
-  activation dialog. Start ChemDraw manually once, activate it, close it, retry.
-- The private venv lives in `%LOCALAPPDATA%\chemdraw-structure\venv`, the OCR
-  model cache in `%LOCALAPPDATA%\chemdraw-structure\pystow`; delete that folder
-  to uninstall.
-- Different journal style: point `Find-AcsStyleSheet` in `run-chemdraw.ps1` at
-  another `.cds` file and update `ACS` in `chemdraw_cdxml.py`.
-- See `REFERENCE.md` for CDXML internals, troubleshooting and limitations.
-
-## Verified on
-
-ChemDraw 22.0.0.22 (ChemOffice Suite 2022), Windows 11, Python 3.12,
-RDKit 2026.09.2, DECIMER 2.8.1 �?aspirin, caffeine, ibuprofen, paclitaxel,
-pyrrole, methylammonium, (R)-butan-2-ol.
+The runtime still needs manual source review and does not promise universal OCR accuracy, arbitrary query/R-group verification, or pixel-identical reproduction of every input.

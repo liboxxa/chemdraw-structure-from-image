@@ -1,0 +1,12 @@
+def main():
+    parser=argparse.ArgumentParser(description='Register labels from a closed initial ChemDraw export.')
+    for name in ('graph','groups','cdxml','audit','png','out','report'):
+        parser.add_argument('--'+name,required=True)
+    args=parser.parse_args()
+    fresh(args.out,args.report)
+    xml,report=register_labels(Path(args.cdxml).read_text(encoding='utf-8-sig'),
+        Path(args.audit).read_text(encoding='utf-8-sig'),read_json(args.graph),read_json(args.groups),args.png)
+    if report['changed']:Path(args.out).write_text(xml,encoding='utf-8',newline='\n')
+    report.update(out=str(Path(args.out if report['changed'] else args.cdxml).resolve()),**skill_fingerprint())
+    save_json(args.report,report)
+    print(json.dumps(report))

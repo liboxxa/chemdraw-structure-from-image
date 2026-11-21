@@ -1,0 +1,25 @@
+# ChemDraw 22's native file API can silently reject Unicode paths.
+# Stage chemical DATA only in a private ASCII temporary directory; never code.
+$originalSource = $src
+$originalOutput = $OutDir
+$originalBase = $base
+$exportStaging = $null
+if (($src + $OutDir) -match '[^\x00-\x7F]') {
+    if ($KeepOpen) { throw 'KeepOpen requires an ASCII output path in ChemDraw 22.' }
+    $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
+    if ($tempRoot -match '[^\x00-\x7F]') {
+        $pathResolver = New-Object -ComObject Scripting.FileSystemObject
+        try { $tempRoot = $pathResolver.GetFolder($tempRoot).ShortPath } finally {
+            [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($pathResolver)
+        }
+    }
+    if ($tempRoot -match '[^\x00-\x7F]') { throw 'ChemDraw needs a private ASCII TEMP directory. Set TEMP to one for this execution.' }
+    $exportStaging = [IO.Path]::GetFullPath((Join-Path $tempRoot ('chemdraw-agensi-' + [guid]::NewGuid().ToString('N'))))
+    $rootPrefix = $tempRoot.TrimEnd('\') + '\'
+    if (-not $exportStaging.StartsWith($rootPrefix,[StringComparison]::OrdinalIgnoreCase)) { throw 'Temporary export path is outside TEMP.' }
+    [void][IO.Directory]::CreateDirectory($exportStaging)
+    $src = Join-Path $exportStaging 'source.cdxml'
+    [IO.File]::Copy($originalSource,$src,$false)
+    $OutDir = $exportStaging
+    $base = 'structure'
+}

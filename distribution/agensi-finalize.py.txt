@@ -1,0 +1,50 @@
+def main():
+    parser=argparse.ArgumentParser(description='Required chemical round-trip, final source review and provenance checks.')
+    for name in ('generation','presentation','render','cdxml','outdir'):
+        parser.add_argument('--'+name,required=True)
+    parser.add_argument('--image')
+    parser.add_argument('--graph')
+    parser.add_argument('--groups')
+    parser.add_argument('--registration')
+    args=parser.parse_args()
+    generated,present,render=(read_json(getattr(args,name)) for name in ('generation','presentation','render'))
+    if not all(d.get('ok') for d in (generated,present,render)):raise ValueError('An earlier stage failed; retain its evidence')
+    if present['generation_sha256']!=sha256(args.generation):raise ValueError('Presentation does not belong to this generation')
+    if render.get('input_cdxml_sha256')!=sha256(args.cdxml):raise ValueError('Render receipt does not match final CDXML')
+    if render.get('cleanup_error') or not (render.get('document_closed') or render.get('document_kept_open')):
+        raise ValueError('ChemDraw cleanup needs review: '+str(render.get('cleanup_error')))
+    registration=read_json(args.registration) if args.registration else None
+    if present.get('has_label_boxes'):
+        if not registration or not registration.get('ok'):raise ValueError('Source label registration is required')
+        if Path(registration['out']).resolve()!=Path(args.cdxml).resolve():raise ValueError('Final export is not the registered candidate')
+    elif present['cdxml_sha256']!=sha256(args.cdxml):raise ValueError('Final CDXML does not match presentation')
+    out=Path(args.outdir)
+    if out.exists() and any(out.iterdir()):raise ValueError('Use a fresh final review directory')
+    out.mkdir(parents=True,exist_ok=True)
+    verified,code=capture_main(verify_main,['--expected',generated['smiles'],'--mol',render['mol']])
+    source_review=None
+    if generated['layout_mode']=='source_coordinates':
+        if not args.image or not args.graph:raise ValueError('Final image acceptance requires the original image and graph')
+        binding=generated['source_binding']
+        if sha256(args.image)!=binding['image_sha256'] or sha256(args.graph)!=binding['graph_sha256']:
+            raise ValueError('Final source inputs differ from generation')
+        groups=args.groups or args.graph
+        if sha256(groups)!=present['groups_sha256']:raise ValueError('Final display groups differ from presentation')
+        source_review=review_export(args.image,args.graph,groups,args.cdxml,render['audit_cdxml'],render['png'],out/'source-review')
+    warnings=render.get('warnings')
+    audit_failed=bool(render.get('warning_audit_error'))
+    result={'ok':bool(verified.get('ok') and verified.get('match') and not code),
+            'verified':bool(verified.get('match')),'chemical_verification':verified,
+            'smiles':generated['smiles'],'formula':generated['formula'],'atoms':generated['atoms'],'bonds':generated['bonds'],
+            'cdx':render['cdx'],'png':render['png'],'mol':render['mol'],'audit_cdxml':render['audit_cdxml'],
+            'warnings':warnings,'warning_details':render.get('warning_details'),
+            'needs_warning_review':bool(warnings or audit_failed),'source_verified':None,
+            'layout_mode':generated['layout_mode'],'source_review':source_review,'label_registration':registration,
+            'needs_presentation_review':bool(source_review),
+            'status':'exported_requires_source_review' if source_review else 'exported_requires_warning_review' if warnings or audit_failed else 'exported',
+            'document_closed':render.get('document_closed'),'application_quit':render.get('application_quit'),
+            'cleanup_error':render.get('cleanup_error'),**skill_fingerprint()}
+    if not result['ok']:result.update(status='chemical_verification_failed',error=verified.get('error','Round-trip chemistry mismatch'))
+    save_json(out/'result.json',result)
+    print(json.dumps(result))
+    return 0 if result['ok'] else 1
