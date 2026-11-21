@@ -52,6 +52,9 @@ def actual_ink_box(frame, box):
 
 
 def register_labels(xml, audit_xml, graph, presentation, png=None):
+    tolerance = graph.get('source', {}).get('acceptance', {}).get('position_tolerance_px', 1)
+    if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or not math.isfinite(tolerance) or tolerance < 0:
+        raise ValueError('source.acceptance.position_tolerance_px must be a finite nonnegative number')
     groups = [g for g in presentation.get('display_groups', []) if 'label_box' in g]
     if not groups:
         return xml, {'ok': True, 'changed': False, 'adjustments': []}
@@ -112,12 +115,15 @@ def register_labels(xml, audit_xml, graph, presentation, png=None):
         ratios = [(actual[2]-actual[0])/(target[2]-target[0]),(actual[3]-actual[1])/(target[3]-target[1])]
         adjustments.append({'anchor':group['anchor'],'source_box':box,'delta_pt':[dx,dy],
                             'proposed_delta_pt':proposed,'perpendicular_residual_pt':[proposed[0]-dx,proposed[1]-dy],
+                            'predicted_center_error_source_px':math.hypot(proposed[0]-dx,proposed[1]-dy)/scale,
                             'target_box_pt':target,'width_ratio':ratios[0],'height_ratio':ratios[1]})
     return '<?xml version="1.0" encoding="UTF-8"?>\n'+ET.tostring(root,encoding='unicode'), {
         'ok':True,'changed':True,'structural_nodes_moved':0,'adjustments':adjustments,
         'measurement':'rendered_png_ink' if frame else 'audit_text_bounds',
         'connection_directions_preserved':True,
-        'position_metrics_match':all(math.hypot(*a['perpendicular_residual_pt'])/scale<=1 for a in adjustments),
+        'position_tolerance_source_px':tolerance,
+        'max_predicted_center_error_source_px':max(a['predicted_center_error_source_px'] for a in adjustments),
+        'position_metrics_match':all(a['predicted_center_error_source_px']<=tolerance for a in adjustments),
         'font_metrics_match':all(abs(v-1)<=.15 for a in adjustments for v in (a['width_ratio'],a['height_ratio']))}
 
 

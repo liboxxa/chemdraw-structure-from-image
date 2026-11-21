@@ -67,6 +67,17 @@ class Regressions(unittest.TestCase):
         self.assertAlmostEqual(new[1],old[1]+amount*vy,places=3)
         self.assertTrue(report['connection_directions_preserved'])
         self.assertTrue(report['font_metrics_match'])
+        residual=report['max_predicted_center_error_source_px']
+        self.assertGreater(residual,0)
+        for threshold, expected in ((residual-.001,False),(residual,True),(residual+.001,True)):
+            graph['source']={'acceptance':{'position_tolerance_px':threshold}}
+            same_xml,metrics=register_labels(xml,audit,graph,{'display_groups':[group]})
+            self.assertEqual(same_xml,registered)
+            self.assertEqual(metrics['position_metrics_match'],expected)
+        for invalid in (-1,True,float('nan'),float('inf'),'5'):
+            graph['source']['acceptance']['position_tolerance_px']=invalid
+            with self.assertRaises(ValueError):
+                register_labels(xml,audit,graph,{'display_groups':[group]})
         original_positions={n.get('id'):n.get('p') for n in ET.fromstring(xml).iter('n') if n.get('NodeType')!='Fragment'}
         updated_positions={n.get('id'):n.get('p') for n in updated.iter('n') if n.get('NodeType')!='Fragment'}
         self.assertEqual(original_positions,updated_positions)

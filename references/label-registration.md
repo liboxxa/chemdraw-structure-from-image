@@ -38,7 +38,18 @@ The result reports per-label deltas, perpendicular residuals, width/height ratio
 match within 15%. Ratios are diagnostic tolerances for a blurred source, not an
 automatic visual acceptance threshold. A false `font_metrics_match` sets
 `needs_presentation_review`; a perpendicular residual over one source pixel
-also requires review. Measure the source boxes/font again instead of
+also requires review by default. If the user permits a larger presentation
+tolerance, set `source.acceptance.position_tolerance_px` in the source graph
+(for example `5` means five ORIGINAL-image pixels, not five export pixels).
+This changes the diagnostic review threshold only; it never moves additional
+atoms, permits chemical errors, hides bonds, or proves final visual acceptance.
+`predicted_center_error_source_px` describes the predicted word-centre residual
+after constrained translation, not glyph-edge error or a measurement of the
+final re-render. Compare the actual registered PNG with the source at matching
+scale; verify visible connection lines and complete labels even inside tolerance.
+Font width/height ratios are separate diagnostics; a font mismatch is not by
+itself a failure if the actual differences meet the user's visual tolerance.
+Measure the source boxes/font again instead of
 pretending the output is perfect. The saved registered PNG still needs full-view
 and local comparison, including the exact visible connection lines. KeepOpen
 applies only to the final registered candidate, never both passes.
